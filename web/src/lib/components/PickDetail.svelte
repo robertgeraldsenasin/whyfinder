@@ -68,7 +68,7 @@
 {/snippet}
 
 {#if e && game && result}
-  <section class="panel detail" aria-labelledby="pick-title">
+  <section class="panel detail" id="pick-detail" aria-labelledby="pick-title">
     <p class="sr-only" aria-live="polite">Pick {e.rank + 1}, the {rankName(e.rank)} of {SUITS[suit].name.toLowerCase()}: {game.title}</p>
     {#key e.pick}
       <div class="enter">

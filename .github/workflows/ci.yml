@@ -80,6 +80,12 @@ jobs:
           name: web-dist
           path: web/dist
           retention-days: 5
+      - name: Print the build into the log (label web:print-build; for review where downloads are blocked)
+        if: contains(github.event.pull_request.labels.*.name, 'web:print-build')
+        run: |
+          echo "WEB-BEGIN"
+          tar czf - dist | base64 -w 3000
+          echo "WEB-END"
       - name: Types and Svelte checks
         run: npm run check
       - name: Golden cross-check (the browser engine must equal the Python core)

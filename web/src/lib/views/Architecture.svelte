@@ -109,6 +109,7 @@
         <button class="btn" disabled={!!replaying} onclick={() => replay('build')}>Replay the build</button>
       </div>
     </div>
+    <p class="swipe micro" aria-hidden="true">Scroll sideways for the whole pipeline &rarr;</p>
     <svg viewBox={`0 0 ${W} ${44 + LANES.length * LANE_H - 30}`} role="group" aria-label="System diagram: select a component for details">
       {#each LANES as lane, l (lane)}
         <text class="lane" x="24" y={30 + l * LANE_H}>{lane}</text>
@@ -336,6 +337,10 @@
     padding-left: 18px;
     font-size: var(--text-xs);
   }
+  .swipe {
+    display: none;
+    margin: 0 0 var(--space-2);
+  }
   @media (max-width: 1100px) {
     .arch {
       grid-template-columns: minmax(0, 1fr);
@@ -345,6 +350,13 @@
     }
     .diagram {
       overflow-x: auto;
+    }
+  }
+  @media (max-width: 820px) {
+    .swipe {
+      display: block;
+      position: sticky;
+      left: 0;
     }
   }
 </style>
