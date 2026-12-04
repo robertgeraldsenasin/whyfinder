@@ -64,7 +64,17 @@ jobs:
           ollama list
           free -g
       - name: Explain the sample and measure faithfulness
-        run: uv run whyfinder rag eval --mode fill --model "$MODEL" --judges "$JUDGES" --cases "$CASES"
+        # Ollama sometimes drops a connection mid-run (seen with a 12B judge). The cache keeps every
+        # answer so far, so restart the server and resume; three tries in all.
+        run: |
+          ok=0
+          for attempt in 1 2 3; do
+            if uv run whyfinder rag eval --mode fill --model "$MODEL" --judges "$JUDGES" --cases "$CASES"; then ok=1; break; fi
+            echo "::warning::attempt $attempt stopped; restarting Ollama and resuming from the cache"
+            sudo systemctl restart ollama || true
+            for i in $(seq 1 60); do curl -fs localhost:11434/api/tags >/dev/null && break; sleep 1; done
+          done
+          [ "$ok" = 1 ]
       - name: Report
         if: always()
         run: |
