@@ -59,11 +59,22 @@ jobs:
         env:
           SITE: https://robertgeraldsenasin.github.io/whyfinder
         run: |
+          # The slice's size is whatever demo.games says (1,000 since #98): check the files agree with
+          # each other rather than with a number written here.
           for attempt in 1 2 3 4 5 6; do
             if curl -fsS "$SITE/" | grep -q "Whyfinder" \
-              && curl -fsS "$SITE/data/demo-slice.json" | python3 -c "import json,sys; d=json.load(sys.stdin); assert len(d['games']) == 500" \
-              && curl -fsS "$SITE/data/model.json" | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['cB'] > 0 and d['cPi'] > 0" \
-              && curl -fsS "$SITE/data/reviews.json" | python3 -c "import json,sys; d=json.load(sys.stdin); assert len(d['games']) == 500"; then
+              && curl -fsS -o slice.json "$SITE/data/demo-slice.json" \
+              && curl -fsS -o model.json "$SITE/data/model.json" \
+              && curl -fsS -o reviews.json "$SITE/data/reviews.json" \
+              && python3 -c "
+          import json
+          s, m, r = (json.load(open(f)) for f in ('slice.json', 'model.json', 'reviews.json'))
+          n = s['gram']['n']
+          assert n >= 2 and len(s['games']) == n and len(s['gram']['packed_upper']) == n * (n + 1) // 2
+          assert m['cB'] > 0 and m['cPi'] > 0
+          assert len(r['games']) == n
+          print(n, 'games')
+          "; then
               echo "healthy"; exit 0
             fi
             echo "not yet (attempt $attempt)"; sleep 20
