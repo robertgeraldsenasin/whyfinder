@@ -5,15 +5,33 @@
   "claim_support_before_fallback": 0.9833333333333333,
   "digest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
   "entailment": {
+    "gemma3:12b": {
+      "digest": "b92b218582c521ba287f38f1d6057dcd3c6cbff036f13cac97b5d861f5e58ec3",
+      "self_judged": false,
+      "served_model_sentences": {
+        "contradicted": 0.17592592592592593,
+        "entailed": 0.6296296296296297,
+        "invalid": 0.0,
+        "neutral": 0.19444444444444445,
+        "sentences": 108
+      },
+      "template_sentences": {
+        "contradicted": 0.0,
+        "entailed": 0.9932885906040269,
+        "invalid": 0.0,
+        "neutral": 0.006711409395973154,
+        "sentences": 149
+      }
+    },
     "qwen2.5:7b": {
       "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
       "self_judged": false,
       "served_model_sentences": {
-        "contradicted": 0.1792452830188679,
-        "entailed": 0.37735849056603776,
+        "contradicted": 0.2037037037037037,
+        "entailed": 0.3888888888888889,
         "invalid": 0.0,
-        "neutral": 0.44339622641509435,
-        "sentences": 106
+        "neutral": 0.4074074074074074,
+        "sentences": 108
       },
       "template_sentences": {
         "contradicted": 0.040268456375838924,
@@ -24,19 +42,19 @@
       }
     }
   },
-  "fallback_rate": 0.11666666666666667,
+  "fallback_rate": 0.016666666666666666,
   "first_try_pass_rate": 0.7833333333333333,
   "first_try_rejections": {
     "carry its quote": 2,
     "the limit is": 11
   },
   "model": "llama3.2:3b",
-  "pass_within_two_tries": 0.8833333333333333,
+  "pass_within_two_tries": 0.9833333333333333,
   "seed": 20261117,
-  "served_adds_nothing": 0.5283018867924528,
-  "served_model_claims": 106,
+  "served_adds_nothing": 0.5185185185185185,
+  "served_model_claims": 108,
   "served_parroted": 0.0,
-  "served_unfinished": 0.03773584905660377,
+  "served_unfinished": 0.037037037037037035,
   "top1_cited_with_attributions": 1.0,
   "top1_cited_without_attributions": 0.3
 }

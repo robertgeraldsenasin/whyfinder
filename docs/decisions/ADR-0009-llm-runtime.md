@@ -104,10 +104,67 @@ by the facts (58% neutral), and an eighth of its sentences are cut off. qwen2.5:
 but its numbers come from judging itself. Round 1 was never judged, so this record does not claim
 round 2 is more or less faithful than round 1, only that its sentences copy far less.
 
+### Round 3 (2026-12-04)
+
+**What changed** (#99):
+
+- **Length.** In round 2 llama3.1:8b fell back for 30% of picks, and 28 of its 31 first-try
+  rejections were the 60-word limit. It wrote two sentences every time and reached for a player
+  quote; a quote sentence ran to a median of 46 words, because the quote alone can be 25, and the
+  retry asked for the same two sentences again. Now an answer rejected for its length is retried
+  as one sentence, held to one by the schema (`maxItems: 1`), so the limit is enforced while
+  decoding. First-try prompts and every other retry are byte for byte the same, so their cached
+  answers replay and the first-try numbers below are round 2's, as they should be.
+- **A judge from outside.** gemma3:12b labels the same sentences, with the template control, next
+  to qwen2.5:7b, which stays so the rounds compare. No compared model is a Gemma.
+- **Runs.** A 7-8B generator and both judges loaded together passed the runner's 16 GB and the job
+  was killed, so Ollama keeps one model in memory. Fill mode keeps its cache when a run dies, and
+  the step restarts Ollama and resumes when it drops a connection.
+
+**What was measured** (60 picks, the frozen 500-game slice in `data/eval`;
+`results/validation/rag-eval-*.json`; llm runs 47295865144 and 47334644767):
+
+| Model | Fallback, round 2 → 3 | Passes within two tries, round 2 → 3 | Cut off | Copies a fact line | qwen2.5:7b: entailed / neutral / contradicted | gemma3:12b: entailed / neutral / contradicted |
+| --- | --- | --- | --- | --- | --- | --- |
+| qwen2.5:1.5b | 0% → 0% | 100% → 100% | 11% | 3% | 34% / 60% / 6% | 42% / 22% / **37%** |
+| qwen2.5:3b | 8% → 0% | 92% → 100% | 2% | 0% | 62% / 19% / 20% | 76% / 4% / 20% |
+| llama3.2:3b | 12% → 2% | 88% → 98% | 4% | 0% | 39% / 41% / 20% | 63% / 19% / 18% |
+| **llama3.1:8b** | **30% → 5%** | **70% → 95%** | 2% | 0% | 63% / 23% / 14% | **84% / 2% / 14%** |
+| qwen2.5:7b | 3% → 3% | 97% → 97% | 2% | 17% | 41% / 48% / 11% (itself) | 78% / 9% / 13% |
+| *Template sentences (control)* | n/a | n/a | n/a | n/a | 64% / 32% / 4% | **99% / 1% / 0%** |
+
+**Reading it.**
+
+- The length fix did its job. llama3.1:8b falls back for 5% of picks instead of 30%, and every
+  model now passes within two tries at least 95% of the time.
+- The outside judge reads these facts far better than qwen2.5:7b. It calls 99% of the template
+  sentences entailed and none contradicted, against 64% and 4%, so its own error is close to zero
+  and its labels on model sentences can be read nearly as they stand.
+- It also overturns one round-2 reading. qwen2.5:7b found the 1.5B Qwen contradicting the facts
+  least (6% here, 8% in round 2); gemma3:12b finds it contradicting most, 37%. A judge from the
+  same family as the model it grades was too lenient, which is the reason to have one from outside.
+- Across the models the outside judge finds 13% to 37% of sentences contradicting the facts. Read
+  by hand, llama3.1:8b's contradicted sentences repeat round 2's misreadings (the counterfactual
+  heading taken for a dislike: "You didn't like I am Bread, which was a reason why Surgeon
+  Simulator was recommended"; a player's quote put in the player's mouth) and add one the pattern
+  causes: the pinned list of counterfactual titles is forced straight after a word ("…, withSonic
+  Generations Collection and Never Alone…"). The checker passes those, since every title and the
+  set are exact.
+
+**The default stays llama3.1:8b.** It now speaks for 95% of picks, and the outside judge finds its
+sentences entailed more often than any other model's (84%), with 14% contradicted. Model-written
+sentences stay opt-in: the template is right by construction and the models are not.
+
+**Next.** Require a space or punctuation before a pinned title in the counterfactual pattern; reword
+the counterfactual heading once more; and consider turning a judged contradiction into a retry
+reason, at the cost of one judge call per answer.
+
 ## Consequences
 
 CI costs $0 and is deterministic: generations and judgments are both replayed. Model-written
 sentences stay opt-in, because at their best they match the template on entailment and at worst
 contradict the facts one time in five, while the template is right by construction. The useful
 work left is fluency within the word limit (an 8B model that keeps to it), and a stronger judge
-from outside the models being compared.
+from outside the models being compared. Round 3 did both: llama3.1:8b keeps to the limit (5%
+fallback, from 30%), and gemma3:12b judges from outside the compared families. What is left is
+faithfulness itself: 13% to 37% of model sentences contradict the facts by that judge's reading.

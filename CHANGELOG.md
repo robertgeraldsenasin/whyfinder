@@ -7,11 +7,13 @@ and [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- Generation, third round (ADR-0009, #99): an answer rejected for running past 60 words is retried as one sentence, held to one by the schema. llama3.1:8b, the default, falls back to the template for 5% of picks instead of 30%, and every model passes within two tries at least 95% of the time. gemma3:12b now judges entailment next to qwen2.5:7b, from a family none of the compared models belongs to; it calls 99% of the template sentences entailed and none contradicted, and finds 13% to 37% of model sentences contradicting the facts, including 37% for qwen2.5:1.5b, which qwen2.5:7b had judged the least contradictory. Model-written sentences stay opt-in.
 - The demo and the API run on the 1,000 most-played games instead of 500, built from the recency-weighted co-occurrence of ADR-0020, so what is served is the model that is scored (#98, ADR-0015). The served games cover 60% of what validation users went on to play, against 45%; EASE^R builds in about 0.8 s in a browser. Model-written sentences and the retrieval labels stay measured on a frozen copy of the 500-game slice (`data/eval`).
 - EASE^R and the graph's co-play edges learn from recency-weighted co-occurrence (ADR-0020, #97): each training interaction counts 0.5^(age/180 days), rescaled to a mean of 1, so pairs played lately outweigh pairs from years ago. Scoring is unchanged and attributions stay exact. On the gate's validation sample Whyfinder goes from 0.0470 to 0.0608 NDCG@10 and from 0.1313 to 0.1465 Recall@20, against popularity's 0.0450 and 0.0995, with more of the catalogue covered and less popular lists. The tuner searches the half-life first.
 
 ### Fixed
 
+- `llm.yml` kept a 7-8B generator and two judges in memory at once, past the runner's 16 GB, and the job was killed; Ollama now keeps one model loaded, fill mode keeps its cache when a run dies, and the step resumes after Ollama drops a connection.
 - The claim checker missed a game outside the facts whose title extends an allowed one: with "The Binding of Isaac" in the history, "The Binding of Isaac: Rebirth" passed, because allowed titles were blanked out of the sentence first. Both checkers (Python and the browser twin) now match every title longest first, allowed or not; the shared cases cover it, and every cached generation's verdict is unchanged.
 - The Python model behind the goldens and the API blended without the top-500-per-row cut that the browser engine and the evaluation harness apply. It cut nothing on a 500-game slice, so nothing showed until the slice grew; it applies the cut now.
 
