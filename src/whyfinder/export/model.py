@@ -15,7 +15,7 @@ from typing import Any
 
 import numpy as np
 
-from whyfinder.core.blend import blend, confidence, scale_constant
+from whyfinder.core.blend import blend, confidence, scale_constant, top_k_rows
 from whyfinder.core.ease import ease
 from whyfinder.explain.attributions import attributions
 from whyfinder.explain.counterfactual import greedy
@@ -115,7 +115,10 @@ def build_model(slice_: dict[str, Any], params: dict[str, Any]) -> Model:
     )
     t3 = time.perf_counter()
     c_B, c_Pi = scale_constant(B), scale_constant(Pi)
-    M = blend(B, Pi, params["beta"], c_B, c_Pi)
+    # The served M keeps each row's topKPerRow largest entries, as the harness and the browser
+    # engine do. On a 500-game slice that cut nothing; on a larger one, skipping it here let the API
+    # and the goldens score with entries the demo had dropped.
+    M = top_k_rows(blend(B, Pi, params["beta"], c_B, c_Pi), params["topKPerRow"])
     return Model(
         params=params,
         games=games,

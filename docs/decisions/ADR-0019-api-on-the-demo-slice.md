@@ -33,7 +33,7 @@ not need a server. Anyone can run the image locally or on a container host of th
 
 ## Consequences
 
-- The API knows 500 games; queries about others come back as unknown, by design.
+- The API knows the slice's games (500 until #98, 1,000 since); queries about others come back as unknown, by design.
 - API and demo cannot drift: the pytest contract and the golden tests pin the same model.
 - Rate limits are per process (in memory). Behind a proxy, uvicorn's `--proxy-headers` must be on so
   the limit sees client addresses; `whyfinder serve run` turns it on.

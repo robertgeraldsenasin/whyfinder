@@ -79,7 +79,7 @@ def test_load_records_hashes_and_the_data_version(served: ServedModel, full: Ser
     assert served.reviews is None
     assert full.reviews is not None
     assert all(len(h) == 64 for h in served.hashes.values())
-    assert served.data_version.startswith("demo-slice v1")
+    assert served.data_version.startswith("demo-slice v2")
     assert served.node_label(None) == ""
 
 
