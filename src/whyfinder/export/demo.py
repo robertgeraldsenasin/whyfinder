@@ -1,7 +1,10 @@
 """The demo slice (ADR-0015): the most-played games with everything the browser engine needs.
 
-The slice holds aggregates only: the co-play Gram matrix G = XᵀX over the slice's games (binary
-train interactions), game metadata and a 2-D layout for the star map. No user rows, no review text.
+The slice holds aggregates only: the co-play Gram matrix over the slice's games, game metadata and
+a 2-D layout for the star map. No user rows, no review text. With `recency.half_life_days` set, G is
+the recency-weighted co-occurrence of ADR-0020, G_ij = Σ_u √(w_ui·w_uj), rounded to 0.1 to keep the
+file small; both engines build their model from the rounded values, so they still agree exactly.
+Without it, G = XᵀX on the binary train interactions (counts).
 
 G is stored as its packed upper triangle, row by row: entries (0,0), (0,1), …, (0,n−1), (1,1), …
 """
@@ -14,7 +17,11 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 
-SLICE_VERSION = 1
+from whyfinder.core.recency import recency_weights, weighted_gram
+from whyfinder.data.features import interaction_ages
+
+#: 2: G may be recency-weighted, with fractional entries (ADR-0020, #98).
+SLICE_VERSION = 2
 
 
 def top_games(train: pd.DataFrame, n_games: int) -> pd.DataFrame:
@@ -26,29 +33,46 @@ def top_games(train: pd.DataFrame, n_games: int) -> pd.DataFrame:
     return counts.head(n_games).sort_values("game", kind="mergesort").reset_index(drop=True)
 
 
-def gram(train: pd.DataFrame, games: np.ndarray) -> tuple[np.ndarray, int]:
-    """G = XᵀX over `games` for binary X (users × games); also the number of users involved."""
-    rows = train.loc[train["game"].isin(games.tolist()), ["user", "game"]].drop_duplicates()
+def gram(
+    train: pd.DataFrame, games: np.ndarray, half_life: float | None = None
+) -> tuple[np.ndarray, int]:
+    """G over `games`, and the number of users involved: XᵀX on binary X (int64 counts), or with
+    `half_life` the recency-weighted G of ADR-0020 rounded to 0.1 (float64), ages counted back from
+    the newest interaction in `train`, which then needs a `date` column."""
+    columns = ["user", "game"] + (["date"] if half_life is not None else [])
+    rows = train.loc[train["game"].isin(games.tolist()), columns].drop_duplicates(["user", "game"])
     users, user_index = np.unique(rows["user"].to_numpy(), return_inverse=True)
     col = pd.Series(np.arange(len(games)), index=games).loc[rows["game"].to_numpy()].to_numpy()
-    X = sp.csr_matrix(
-        (np.ones(len(rows), dtype=np.int64), (user_index, col)), shape=(len(users), len(games))
-    )
-    G = (X.T @ X).toarray().astype(np.int64)
-    return G, len(users)
+    if half_life is None:
+        X = sp.csr_matrix(
+            (np.ones(len(rows), dtype=np.int64), (user_index, col)), shape=(len(users), len(games))
+        )
+        return (X.T @ X).toarray().astype(np.int64), len(users)
+    order = np.lexsort((col, user_index))  # CSR order: by user, then game
+    ones: np.ndarray = np.ones(len(rows), dtype=np.float64)
+    r: np.ndarray = user_index[order]
+    c: np.ndarray = col[order]
+    X = sp.csr_matrix((ones, (r, c)), shape=(len(users), len(games)))
+    X.sort_indices()
+    ages = interaction_ages(train, rows)[order]
+    G = weighted_gram(X, recency_weights(ages, half_life))
+    return np.round(G, 1), len(users)
 
 
-def pack_upper(G: np.ndarray) -> list[int]:
-    """Row-major upper triangle including the diagonal."""
+def pack_upper(G: np.ndarray) -> list[int | float]:
+    """Row-major upper triangle including the diagonal; whole numbers as ints (shorter JSON)."""
     rows, cols = np.triu_indices(G.shape[0])
-    return [int(v) for v in G[rows, cols]]
+    values = G[rows, cols]
+    if np.issubdtype(values.dtype, np.integer):
+        return [int(v) for v in values]
+    return [int(v) if float(v).is_integer() else float(v) for v in values]
 
 
-def unpack_upper(packed: list[int], n: int) -> np.ndarray:
-    """Inverse of `pack_upper`: the full symmetric matrix."""
+def unpack_upper(packed: list[int | float], n: int) -> np.ndarray:
+    """Inverse of `pack_upper`: the full symmetric matrix (float64)."""
     if len(packed) != n * (n + 1) // 2:
         raise ValueError(f"packed length {len(packed)} does not fit n={n}")
-    G = np.zeros((n, n), dtype=np.int64)
+    G = np.zeros((n, n), dtype=np.float64)
     rows, cols = np.triu_indices(n)
     G[rows, cols] = packed
     G[cols, rows] = packed
@@ -122,11 +146,12 @@ def demo_slice(
     neighbors: int,
     iterations: int,
     split: dict[str, Any],
+    half_life: float | None = None,
 ) -> dict[str, Any]:
     """Build the slice as a JSON-ready dict."""
     top = top_games(train, n_games)
     ids = top["game"].to_numpy()
-    G, n_users = gram(train, ids)
+    G, n_users = gram(train, ids, half_life)
     S = cosine(G)
     pos = layout(S, neighbors=neighbors, iterations=iterations)
     meta = games.set_index("game").loc[ids]
@@ -156,6 +181,7 @@ def demo_slice(
         "source": "UCSD McAuley Lab Steam datasets (Version 2 reviews), train split only",
         "split": {"t1": split.get("t1"), "method": split.get("method")},
         "users": n_users,
+        "recency": {"half_life_days": half_life},
         "games": records,
         "gram": {"n": len(ids), "packed_upper": pack_upper(G)},
     }

@@ -31,7 +31,7 @@
     { id: 'clean', lane: 0, col: 3, title: 'clean', detail: `${int(s.clean.users)} users`, status: 'built', about: `Hashes usernames (salted SHA-256), dedupes (user, game) keeping the most hours (${int(s.clean.duplicates_removed)} duplicates), clips hours at the 99.9th percentile. Date coverage ${pct(s.clean.date_coverage, 1)}, hours coverage ${pct(s.clean.hours_coverage, 1)}.`, files: ['src/whyfinder/data/clean.py', 'src/whyfinder/data/contracts.py'] },
     { id: 'kcore', lane: 0, col: 4, title: `${s.kcore.k}-core`, detail: `${int(s.kcore.rows_out)} pairs`, status: 'built', about: `Repeatedly drops users and games with fewer than ${s.kcore.k} interactions (${s.kcore.passes} passes). Property-tested against a one-at-a-time reference on random graphs.`, files: ['src/whyfinder/data/kcore.py'] },
     { id: 'split', lane: 0, col: 5, title: 'time split', detail: `T1 ${s.split.t1}`, status: 'built', about: `Global time cut-offs: train ${int(s.split.rows.train)}, validation ${int(s.split.rows.valid)}, test ${int(s.split.rows.test)} (sealed until release), cold-start ${int(s.split.rows.cold)}. No test row predates T2.`, files: ['src/whyfinder/data/split.py', 'data/split.json'] },
-    { id: 'slice', lane: 0, col: 6, title: 'demo slice', detail: '500 games and G', status: 'built', about: 'The 500 most-played games with their co-play Gram matrix G = XᵀX (train only), tags, developers, publishers and a deterministic star-map layout. Aggregates only: no user rows, no review text.', files: ['src/whyfinder/export/demo.py'] },
+    { id: 'slice', lane: 0, col: 6, title: 'demo slice', detail: 'top games and G', status: 'built', about: 'The most-played games with their co-play Gram matrix G (train only, recent play weighted most: ADR-0020), tags, developers, publishers and a deterministic star-map layout. Aggregates only: no user rows, no review text.', files: ['src/whyfinder/export/demo.py'] },
 
     { id: 'py', lane: 1, col: 2, title: 'Python core', detail: '5 algorithms + oracles', status: 'built', about: 'The source of truth. Every algorithm is hand-written and checked against an oracle: numpy’s inverse for EASE^R, power iteration for PageRank, brute-force determinants for DPP.', files: ['src/whyfinder/core/ease.py', 'src/whyfinder/graph/ppr.py', 'src/whyfinder/rerank/dpp.py', 'src/whyfinder/explain/counterfactual.py'] },
     { id: 'goldens', lane: 1, col: 4, title: 'goldens', detail: 'TS = Python ± 1e-9', status: 'built', about: '`whyfinder export model` runs the Python core on the slice and records B and Π rows, scores, picks, variety flags, attributions and counterfactual sets. Vitest fails CI if the browser engine drifts.', files: ['src/whyfinder/export/model.py', 'web/src/engine/engine.test.ts'] },
@@ -72,22 +72,34 @@
   let chosen = $state('worker');
   let active = $state<string | null>(null);
   let replaying = $state<string | null>(null);
+  // A node picked during a replay stays picked: the replay keeps lighting its path but no longer
+  // swaps the panel under the reader's finger.
+  let pinned = false;
+
+  function choose(id: string): void {
+    chosen = id;
+    if (replaying) pinned = true;
+  }
 
   async function replay(kind: 'request' | 'build'): Promise<void> {
-    if (kind === 'request' && !app.result && app.history.length === 0) {
-      const g = app.slice?.games ?? [];
-      app.history = ['Portal 2', 'Half-Life 2', 'Undertale'].map((t) => ({ index: g.findIndex((x) => x.title === t), hours: 20 })).filter((h) => h.index >= 0);
-    }
-    if (kind === 'request') await app.find();
-    const path = kind === 'request' ? ['worker', 'ease', 'push', 'blend', 'dpp', 'explain', 'ui'] : ['ucsd', 'fetch', 'parse', 'clean', 'kcore', 'split', 'slice', 'py', 'goldens'];
     replaying = kind;
-    for (const id of path) {
-      active = id;
-      chosen = id;
-      await new Promise((r) => setTimeout(r, app.reducedMotion ? 350 : 520));
+    pinned = false;
+    try {
+      if (kind === 'request' && !app.result && app.history.length === 0) {
+        const g = app.slice?.games ?? [];
+        app.history = ['Portal 2', 'Half-Life 2', 'Undertale'].map((t) => ({ index: g.findIndex((x) => x.title === t), hours: 20 })).filter((h) => h.index >= 0);
+      }
+      if (kind === 'request') await app.find();
+      const path = kind === 'request' ? ['worker', 'ease', 'push', 'blend', 'dpp', 'explain', 'ui'] : ['ucsd', 'fetch', 'parse', 'clean', 'kcore', 'split', 'slice', 'py', 'goldens'];
+      for (const id of path) {
+        active = id;
+        if (!pinned) chosen = id;
+        await new Promise((r) => setTimeout(r, app.reducedMotion ? 350 : 520));
+      }
+    } finally {
+      active = null;
+      replaying = null;
     }
-    active = null;
-    replaying = null;
   }
 
   $effect(() => {
@@ -137,8 +149,8 @@
           transform={`translate(${p.x} ${p.y})`}
           role="button"
           tabindex="0"
-          onclick={() => (chosen = n.id)}
-          onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), (chosen = n.id))}
+          onclick={() => choose(n.id)}
+          onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), choose(n.id))}
         >
           <rect width={NODE_W} height={NODE_H} rx="2" />
           <text class="t" x="12" y="24">{n.title}</text>

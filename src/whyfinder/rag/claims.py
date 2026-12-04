@@ -214,21 +214,24 @@ def unlisted_games(
     text: str, quotes: Iterable[str], catalogue: Iterable[str], allowed: set[str]
 ) -> list[str]:
     """Catalogue titles a sentence names, outside its quotes, that are not allowed, with or without
-    their trademark signs. Allowed titles are blanked first, longest first, so "Portal 2" never
-    reads as "Portal"."""
+    their trademark signs. Titles are matched longest first, allowed or not, and each match is
+    blanked: so "Portal 2" (allowed) never reads as "Portal", and an allowed "The Binding of Isaac"
+    does not hide "The Binding of Isaac: Rebirth" written next to it."""
     rest = text
     for quote in quotes:
         rest = rest.replace(quote, " ")
     rest = bare(rest)
-    for title in sorted({bare(a) for a in allowed}, key=len, reverse=True):
-        rest = re.sub(rf"(?<!\w){re.escape(title)}(?!\w)", " ", rest)
-    return [
-        title
-        for title in catalogue
-        if title not in allowed
-        and len(bare(title)) > 3
-        and re.search(rf"(?<!\w){re.escape(bare(title))}(?!\w)", rest)
-    ]
+    titles = list(catalogue)
+    allowed_bare = {bare(a) for a in allowed}
+    outside = {bare(t) for t in titles if t not in allowed and len(bare(t)) > 3}
+    found: set[str] = set()
+    for title in sorted(allowed_bare | outside, key=lambda t: (-len(t), t)):
+        pattern = rf"(?<!\w){re.escape(title)}(?!\w)"
+        if re.search(pattern, rest):
+            if title not in allowed_bare:
+                found.add(title)
+            rest = re.sub(pattern, " ", rest)
+    return [t for t in titles if t not in allowed and len(bare(t)) > 3 and bare(t) in found]
 
 
 def check(claims: list[Claim], source: Source) -> list[str]:

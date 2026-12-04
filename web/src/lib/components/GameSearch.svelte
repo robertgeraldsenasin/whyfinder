@@ -69,7 +69,7 @@
     aria-autocomplete="list"
     aria-activedescendant={open && matches.length ? `${listId}-${matches[active]}` : undefined}
     aria-label="Add a game you like"
-    placeholder={full ? 'Your sky is full: twelve games' : app.history.length ? 'Add another game you love' : 'Search 500 Steam games'}
+    placeholder={full ? 'Your sky is full: twelve games' : app.history.length ? 'Add another game you love' : games.length ? `Search ${games.length.toLocaleString('en-US')} Steam games` : 'Search Steam games'}
     disabled={full}
     bind:value={query}
     oninput={() => {

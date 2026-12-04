@@ -37,6 +37,8 @@ async function missedTaps(page: Page): Promise<string[]> {
       // A pick's marker outside the sky's band sits behind the panels with its star: covered, rightly.
       if (el.classList.contains('marker') && band && (y < band.top || y > band.bottom)) continue;
       const hit = document.elementFromPoint(x, y);
+      // Two picked stars closer than a marker overlap on a dense map; either tap is a pick.
+      if (el.classList.contains('marker') && hit?.classList.contains('marker')) continue;
       if (!hit || !(hit === el || el.contains(hit) || (hit.closest('label') as HTMLLabelElement | null)?.control === el)) {
         out.push(`${el.tagName.toLowerCase()} "${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 40)}" under ${hit?.tagName.toLowerCase()}.${hit?.className}`);
       }

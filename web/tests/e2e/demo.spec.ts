@@ -74,7 +74,7 @@ test('a description deals a hand that keeps every filter (FR-18, FR-23)', async 
   await page.getByLabel('Describe what you want').fill('free, before 1999');
   await page.getByRole('button', { name: 'Apply' }).click();
   await page.getByRole('button', { name: /Update my picks/ }).click();
-  await expect(page.getByText(/No game among the 500 passes every filter/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/No game among the [\d,]+ passes every filter/)).toBeVisible({ timeout: 15_000 });
   await chips.filter({ hasText: /or earlier/ }).click();
   await expect(chips).toHaveCount(2);
 });
@@ -192,6 +192,12 @@ test('architecture replays a request with live timings', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^explain \d+ re-runs/ })).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: /^parse / }).click();
   await expect(page.getByRole('complementary').getByText('7,793,069 lines')).toBeVisible();
+  // A node picked while the replay is still running stays picked.
+  await page.getByRole('button', { name: 'Replay a request' }).click();
+  await expect(page.getByRole('button', { name: 'Replay a request' })).toBeDisabled();
+  await page.getByRole('button', { name: /^fetch / }).click();
+  await page.waitForTimeout(1_500);
+  await expect(page.getByRole('complementary').getByText('SHA-256 verified')).toBeVisible();
 });
 
 test('no WCAG 2.1 AA violations on any view', async ({ page }) => {

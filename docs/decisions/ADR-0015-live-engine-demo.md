@@ -58,3 +58,19 @@ Option 3, built **alongside** the core rather than after it.
 - FR-22 gains an acceptance criterion: the live engine matches the Python goldens.
 - The demo work spreads over M0–M4 (see docs/plan/ROADMAP.md), so there is something to show from
   v0.1 onward.
+
+## Update (2026-12-04): 1,000 games, recency-weighted (#98)
+
+N_demo is now 1,000. On the CI subsample the 500 most-played games covered 56% of training plays
+and only 45% of what validation users went on to play; 1,000 cover 72% and 60%. Measured with this
+engine's own EASE^R on one server core: 0.08 s at 500 games, 0.8 s at 1,000, 3.1 s at 1,500 and
+14 s at 2,000, with 23 MB of matrices at 1,000 against 92 MB at 2,000. Phones run it two to four
+times slower, so 1,000 keeps the first hand within a few seconds where 1,500 or 2,000 would not.
+The slice's Gram is the recency-weighted one of ADR-0020, rounded to 0.1; both engines read the same
+rounded values. The slice file grows from 0.65 MB to 2.7 MB and the reviews from 1.4 MB to 2.9 MB,
+before the compression Pages applies.
+
+A bigger slice also exposed a mismatch the 500-game slice hid: the Python model behind the goldens
+and the API blended without the top-500-per-row cut the browser and the evaluation harness apply,
+which cut nothing when there were 500 games. It applies the cut now.
+

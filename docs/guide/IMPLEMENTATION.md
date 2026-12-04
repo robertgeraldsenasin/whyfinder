@@ -68,7 +68,7 @@ Results of the first full run are in `data/stats.json` and ADR-0002: 7.79 M revi
 
 ## 3 · Demo slice ✅
 
-`uv run whyfinder export demo` writes the 500 most-played games with their co-play Gram matrix
+`uv run whyfinder export demo` writes the 1,000 most-played games (`demo.games`) with their co-play Gram matrix
 G = XᵀX (train split only), metadata and a deterministic star-map layout. Aggregates only: no user
 rows, no review text. Copy it to `web/public/data/demo-slice.json` (the data run publishes it).
 

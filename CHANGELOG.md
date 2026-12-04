@@ -7,7 +7,13 @@ and [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
-- EASE^R and the graph's co-play edges learn from recency-weighted co-occurrence (ADR-0020, #97): each training interaction counts 0.5^(age/180 days), rescaled to a mean of 1, so pairs played lately outweigh pairs from years ago. Scoring is unchanged and attributions stay exact. On the gate's validation sample Whyfinder goes from 0.0470 to 0.0608 NDCG@10 and from 0.1313 to 0.1465 Recall@20, against popularity's 0.0450 and 0.0995, with more of the catalogue covered and less popular lists. The tuner searches the half-life first. The demo and the API still run the v1.1.0 model until #98 carries the weighted matrix into the demo slice.
+- The demo and the API run on the 1,000 most-played games instead of 500, built from the recency-weighted co-occurrence of ADR-0020, so what is served is the model that is scored (#98, ADR-0015). The served games cover 60% of what validation users went on to play, against 45%; EASE^R builds in about 0.8 s in a browser. Model-written sentences and the retrieval labels stay measured on a frozen copy of the 500-game slice (`data/eval`).
+- EASE^R and the graph's co-play edges learn from recency-weighted co-occurrence (ADR-0020, #97): each training interaction counts 0.5^(age/180 days), rescaled to a mean of 1, so pairs played lately outweigh pairs from years ago. Scoring is unchanged and attributions stay exact. On the gate's validation sample Whyfinder goes from 0.0470 to 0.0608 NDCG@10 and from 0.1313 to 0.1465 Recall@20, against popularity's 0.0450 and 0.0995, with more of the catalogue covered and less popular lists. The tuner searches the half-life first.
+
+### Fixed
+
+- The claim checker missed a game outside the facts whose title extends an allowed one: with "The Binding of Isaac" in the history, "The Binding of Isaac: Rebirth" passed, because allowed titles were blanked out of the sentence first. Both checkers (Python and the browser twin) now match every title longest first, allowed or not; the shared cases cover it, and every cached generation's verdict is unchanged.
+- The Python model behind the goldens and the API blended without the top-500-per-row cut that the browser engine and the evaluation harness apply. It cut nothing on a 500-game slice, so nothing showed until the slice grew; it applies the cut now.
 
 ## [1.1.0] - 2026-11-28
 

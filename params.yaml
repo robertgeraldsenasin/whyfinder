@@ -17,8 +17,8 @@ ease:
   lambda: 500.0
 recency:                  # ADR-0020: EASE^R and co-play edges learn from recency-weighted co-occurrence
   half_life_days: 180     # a play's weight halves every 180 days before the train cut-off; null = off
-demo:                     # ADR-0015: the slice the browser engine runs on
-  games: 500
+demo:                     # ADR-0015: the slice the browser engine and the API run on
+  games: 1000             # 500 until #98: twice the games, about 0.8 s to build EASE^R in a browser
   layout_neighbors: 10
   layout_iterations: 400
   quotes_per_game: 12     # review evidence: sentences of at most 25 words (NFR-07)
