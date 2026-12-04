@@ -52,7 +52,7 @@ def gram(
     ones: np.ndarray = np.ones(len(rows), dtype=np.float64)
     r: np.ndarray = user_index[order]
     c: np.ndarray = col[order]
-    X = sp.csr_matrix((ones, (r, c)), shape=(len(users), len(games)), dtype=np.float64)
+    X = sp.csr_matrix((ones, (r, c)), shape=(len(users), len(games)))
     X.sort_indices()
     ages = interaction_ages(train, rows)[order]
     G = weighted_gram(X, recency_weights(ages, half_life))
