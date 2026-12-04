@@ -307,7 +307,7 @@
     wedges: [number, number, number][];
   }
   interface Burst {
-    x: number;
+    x: number; // map position of the star: the page may scroll while it shows
     y: number;
     t0: number;
     scale: number;
@@ -468,7 +468,7 @@
     if (f.rank === 0) {
       const scale = effects === 'full' ? 1 : 0.72;
       const spikes = Array.from({ length: 14 }, () => 0.78 + rand() * 0.4);
-      bursts.push({ x: sx, y: sy, t0: now + 70, scale, spikes });
+      bursts.push({ x: g.x, y: g.y, t0: now + 70, scale, spikes });
       if (effects !== 'off') throwConfetti(now + 120);
       sfx.tada((sx / width) * 2 - 1);
       app.falling = false;
@@ -1164,8 +1164,12 @@
       const pop = age < 260 ? 1 + 0.25 * Math.sin((age / 260) * Math.PI) - (1 - age / 260) ** 3 : 1;
       const fade = age > 1100 ? Math.max(0, 1 - (age - 1100) / 400) : 1;
       const R = 92 * b.scale * Math.max(0.01, pop);
-      const cx = Math.min(width - R * 1.4, Math.max(R * 1.4, b.x + R * 0.9));
-      const cy = Math.min(height - R * 1.2, Math.max(R * 1.2, b.y - R * 1.15));
+      // Placed where the star is now; a star scrolled off the screen gets no burst, rather than one
+      // pinned over whatever the page shows there.
+      const [bx, by] = toScreen(b.x, b.y);
+      if (bx < 0 || bx > width || by < 0 || by > height) continue;
+      const cx = Math.min(width - R * 1.4, Math.max(R * 1.4, bx + R * 0.9));
+      const cy = Math.min(height - R * 1.2, Math.max(R * 1.2, by - R * 1.15));
       ctx.save();
       ctx.globalAlpha = fade;
       ctx.translate(cx, cy);
