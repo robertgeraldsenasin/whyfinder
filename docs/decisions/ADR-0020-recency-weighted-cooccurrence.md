@@ -105,11 +105,10 @@ h = 180 and 0.0507 at h = 365, so the gain holds on the full data and is larger 
 subsample. The tuner then picks λ = 2,000 and β = 0.25, giving the blend 0.0601 and Whyfinder (θ = 1)
 0.0578, against 0.0441 and 0.0413 in the November tune without recency.
 
-It prefers h = 90 because it tunes with no gap, and a shorter memory always wins when the scored
-plays start the day after train ends. With test's four-month gap on the subsample, 90 days was the
-weaker setting (its interval crossed zero) and 180 the stronger, so params keep h = 180 and λ = 500
-for now. Choosing h and λ together under a simulated gap, on the full data, is the next step before
-the release (#98 is the other).
+On the full data with no gap it prefers h = 90. On the subsample, 180 days scored higher with and
+without test's four-month gap, and with the gap 90 days was the setting whose interval crossed
+zero. Test has the gap, so params keep h = 180 and λ = 500 for now. Choosing h and λ together under
+a simulated gap, on the full data, is the next step before the release (#98 is the other).
 
 ## Consequences
 
