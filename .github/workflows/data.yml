@@ -14,6 +14,13 @@ on:
         description: Upload the outputs to the data-ci-v1 release
         type: boolean
         default: true
+      targets:
+        description: DVC stages to reproduce, space-separated (empty runs the whole pipeline)
+        default: ""
+      print:
+        description: Print the demo slice and reviews into the log (where artifact downloads are blocked)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -40,16 +47,22 @@ jobs:
       - name: Fetch raw files
         run: uv run whyfinder data fetch ${{ inputs.record && '--record' || '' }}
       - name: Run the pipeline
-        run: uv run dvc repro
+        run: uv run dvc repro ${{ inputs.targets }}
       - name: Package
         run: |
           mkdir -p dist
-          tar -C data -czf dist/data-ci-v1.tar.gz ci
+          if [ -d data/ci ]; then tar -C data -czf dist/data-ci-v1.tar.gz ci; fi
           cp data/checksums.txt data/split.json data/stats.json dvc.lock dist/
           if [ -d data/export ]; then cp data/export/* dist/; fi
           (cd dist && sha256sum -- * > SHA256SUMS)
           cat dist/SHA256SUMS
           { echo '## Data run'; echo '```json'; cat data/stats.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Print the demo slice and reviews
+        if: inputs.print
+        run: |
+          echo "DATA-BEGIN"
+          tar czf - -C data/export demo-slice.json reviews.json | base64 -w 3000
+          echo "DATA-END"
       - name: Keep the outputs as a workflow artifact
         uses: actions/upload-artifact@v7
         with:

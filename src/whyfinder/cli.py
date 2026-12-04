@@ -155,14 +155,16 @@ def export_demo(
     import pandas as pd
 
     p = load_params(params)
+    half_life = p.get("recency", {}).get("half_life_days")
     payload = demo_slice(
-        pd.read_parquet(PROCESSED / "train.parquet", columns=["user", "game"]),
+        pd.read_parquet(PROCESSED / "train.parquet", columns=["user", "game", "date"]),
         pd.read_parquet(PROCESSED / "games.parquet"),
         n_games=param(p, "demo.games", int),
         tags_per_game=param(p, "graph.tags_per_game", int),
         neighbors=param(p, "demo.layout_neighbors", int),
         iterations=param(p, "demo.layout_iterations", int),
         split=pipeline.read_json(SPLIT_JSON),
+        half_life=None if half_life is None else float(half_life),
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(payload, separators=(",", ":"), sort_keys=True) + "\n")
@@ -445,6 +447,9 @@ serve_app = typer.Typer(help="The REST API (docs/spec/12_API.md).", no_args_is_h
 app.add_typer(serve_app, name="serve")
 OPENAPI = Path("docs/openapi.json")
 SliceOption = Annotated[Path, typer.Option("--slice", help="The demo slice the API serves.")]
+#: The frozen 500-game slice that model-written sentences and retrieval labels are measured on
+#: (data/eval/README.md): the site's slice can grow without voiding their caches and grades.
+EVAL_SLICE = Path("data/eval/demo-slice.json")
 
 
 @serve_app.command("run")
@@ -535,7 +540,7 @@ def rag_eval(
         Path | None, typer.Option(help="Report path (default: per model, in results/validation).")
     ] = None,
     check: Annotated[bool, typer.Option(help="Fail if the report differs from `out`.")] = False,
-    slice_path: SliceOption = WEB_SLICE,
+    slice_path: SliceOption = EVAL_SLICE,
     params: ParamsOption = Path("params.yaml"),
 ) -> None:
     """Explain seeded sample picks with the local model and measure faithfulness (FR-16, FR-17)."""
@@ -603,7 +608,7 @@ def labels_pool(
     out: Annotated[Path, typer.Option(help="The label sheet to write.")] = LABELS,
     queries: Annotated[int, typer.Option(help="Queries to sample.")] = 150,
     force: Annotated[bool, typer.Option(help="Replace a sheet that already has grades.")] = False,
-    slice_path: SliceOption = WEB_SLICE,
+    slice_path: SliceOption = EVAL_SLICE,
     params: ParamsOption = Path("params.yaml"),
 ) -> None:
     """Sample (pick, aspect) queries as grounding asks them and write every review of each pick
@@ -632,7 +637,7 @@ def labels_score(
     partial: Annotated[
         bool, typer.Option(help="Score the queries graded so far instead of failing.")
     ] = False,
-    slice_path: SliceOption = WEB_SLICE,
+    slice_path: SliceOption = EVAL_SLICE,
     params: ParamsOption = Path("params.yaml"),
 ) -> None:
     """Cohen's kappa over the double-labelled reviews, and Recall@5 and nDCG@5 of the BM25, dense

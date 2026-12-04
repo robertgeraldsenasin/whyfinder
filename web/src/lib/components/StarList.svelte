@@ -89,7 +89,7 @@
     {#if n < 10 && hasFilters(app.filters)}
       <p class="few" role="status">
         {#if n === 0}
-          No game among the 500 passes every filter ({filterWords(app.filters).join(', ')}). Remove one to widen the search.
+          No game among the {games.length.toLocaleString('en-US')} passes every filter ({filterWords(app.filters).join(', ')}). Remove one to widen the search.
         {:else}
           Only {n} {n === 1 ? 'game passes' : 'games pass'} every filter ({filterWords(app.filters).join(', ')}), so your hand is short.
         {/if}

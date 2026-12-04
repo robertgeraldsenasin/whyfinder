@@ -62,6 +62,43 @@ def test_gram_counts_co_play_and_is_symmetric() -> None:
     assert G.tolist() == [[2, 2, 1], [2, 2, 1], [1, 1, 1]]
 
 
+def test_recency_weighted_gram_follows_adr_0020_and_is_rounded() -> None:
+    from whyfinder.core.recency import recency_weights
+
+    df = pd.DataFrame(
+        {
+            "user": ["a", "a", "b", "b", "b", "c"],
+            "game": [1, 2, 1, 2, 3, 9],
+            "date": pd.to_datetime(
+                ["2017-05-31", "2017-05-31", "2016-05-31", "2016-05-31", "2017-01-31", "2017-05-01"]
+            ),
+        }
+    )
+    G, users = gram(df.iloc[::-1], np.array([1, 2, 3]), half_life=180.0)  # any row order
+    assert users == 2
+    assert G.dtype == np.float64
+    # Ages (days before 2017-05-31) of the five slice rows, user by user, game by game.
+    ages = np.array([0.0, 0.0, 365.0, 365.0, 120.0])
+    w = recency_weights(ages, 180.0)
+    oracle = np.zeros((3, 3))
+    for user in ((0, 1), (2, 3, 4)):
+        cols = {0: 0, 1: 1, 2: 0, 3: 1, 4: 2}
+        for i in user:
+            for j in user:
+                oracle[cols[i], cols[j]] += np.sqrt(w[i] * w[j])
+    np.testing.assert_array_equal(G, np.round(oracle, 1))
+    assert G[0, 1] == G[1, 0]
+    assert gram(df, np.array([1, 2, 3]))[0].dtype == np.int64  # off: plain counts, as before
+
+
+def test_pack_writes_whole_numbers_as_ints_and_unpacks_floats() -> None:
+    G = np.array([[3.0, 0.5], [0.5, 2.0]])
+    packed = pack_upper(G)
+    assert packed == [3, 0.5, 2]
+    assert [type(v) for v in packed] == [int, float, int]
+    np.testing.assert_array_equal(unpack_upper(packed, 2), G)
+
+
 def test_pack_round_trip_and_bad_length() -> None:
     G = np.array([[3, 1, 0], [1, 2, 4], [0, 4, 5]])
     packed = pack_upper(G)
@@ -116,6 +153,7 @@ def test_demo_slice_has_aggregates_only() -> None:
     assert all(len(g["tags"]) <= 3 for g in games)
     assert len(payload["gram"]["packed_upper"]) == 12 * 13 // 2
     assert payload["split"] == {"t1": "2017-01-01", "method": "global_time"}
+    assert payload["recency"] == {"half_life_days": None}
     text = json.dumps(payload)
     assert "0000000000000000" not in text  # no user IDs
     nulls = [g for g in games if g["price"] is None or g["year"] is None or g["publisher"] is None]

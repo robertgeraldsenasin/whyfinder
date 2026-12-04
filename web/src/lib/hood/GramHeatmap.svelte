@@ -59,8 +59,8 @@
 
 <figure>
   <canvas bind:this={canvas} aria-hidden="true"></canvas>
-  <span class="sr-only">Heat map of the co-play matrix G for 500 games; your games' rows are marked in amber.</span>
-  <figcaption class="micro">G = XᵀX. Brighter means more shared players; crimson marks your games.</figcaption>
+  <span class="sr-only">Heat map of the co-play matrix G for {app.slice?.gram.n ?? 'the'} games; your games' rows are marked in amber.</span>
+  <figcaption class="micro">G: co-play, recent play counting most. Brighter means more shared players; crimson marks your games.</figcaption>
 </figure>
 
 <style>

@@ -52,7 +52,7 @@
     {:else if !app.ready}
       <div class="status" role="status" aria-live="polite">
         <h1>Setting the stage</h1>
-        <p>{app.progress ? (phases[app.progress.phase] ?? app.progress.phase) : 'Loading 500 games'}</p>
+        <p>{app.progress ? (phases[app.progress.phase] ?? app.progress.phase) : 'Loading the games'}</p>
         <div class="meter" aria-hidden="true"><span style:width={`${app.progress ? (app.progress.done / app.progress.total) * 100 : 4}%`}></span></div>
       </div>
     {:else if app.view === 'hood'}

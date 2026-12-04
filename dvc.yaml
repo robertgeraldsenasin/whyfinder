@@ -49,7 +49,7 @@ stages:
   export_demo:
     cmd: uv run whyfinder export demo
     deps: [data/processed/train.parquet, data/processed/games.parquet, data/split.json, src/whyfinder/export/demo.py]
-    params: [demo, graph.tags_per_game]
+    params: [demo, graph.tags_per_game, recency]
     outs:
       - data/export/demo-slice.json: {cache: false}
   export_reviews:

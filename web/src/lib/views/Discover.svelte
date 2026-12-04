@@ -90,7 +90,7 @@
         <Wordmark size="var(--lockup)" ribbon="Find your next game. Know why." />
       </h1>
       <p class="lead">
-        <strong>Name the games you love.</strong> Ten picks are dealt into your sky from Steam's 500 most-played games, and every
+        <strong>Name the games you love.</strong> Ten picks are dealt into your sky from Steam's {games.length ? `${games.length.toLocaleString('en-US')} ` : ''}most-played games, and every
         one shows its hand: the exact reasons, and what players say.
       </p>
       <GameSearch size="hero" />
