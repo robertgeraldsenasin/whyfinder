@@ -533,7 +533,7 @@ def rag_eval(
             "--judges",
             help="Ollama models that label entailment, comma-separated; empty to skip.",
         ),
-    ] = "qwen2.5:7b",
+    ] = "qwen2.5:7b,gemma3:12b",
     cases: Annotated[int, typer.Option(help="Picks to explain.")] = 60,
     cache: Annotated[Path, typer.Option(help="Generation cache (JSON lines).")] = LLM_CACHE,
     out: Annotated[
