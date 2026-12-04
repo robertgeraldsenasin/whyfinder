@@ -14,7 +14,7 @@ on:
         default: '["qwen2.5:1.5b", "qwen2.5:3b", "llama3.2:3b", "llama3.1:8b", "qwen2.5:7b"]'
       judges:
         description: "Ollama models that label entailment, comma-separated"
-        default: "qwen2.5:7b"
+        default: "qwen2.5:7b,gemma3:12b"
       cases:
         description: "Picks to explain"
         default: "60"
@@ -37,9 +37,13 @@ jobs:
         model: ${{ fromJSON(inputs.models || '["qwen2.5:1.5b", "qwen2.5:3b", "llama3.2:3b", "llama3.1:8b", "qwen2.5:7b"]') }}
     env:
       MODEL: ${{ matrix.model }}
-      JUDGES: ${{ inputs.judges || 'qwen2.5:7b' }}
+      JUDGES: ${{ inputs.judges || 'qwen2.5:7b,gemma3:12b' }}
       CASES: ${{ inputs.cases || '60' }}
     steps:
+      - name: Free disk space for three models (up to ~18 GB of weights)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
         with:

@@ -10,7 +10,10 @@ so a length bound shows up as a short sentence rather than a cut one), which Oll
 decoding. Code attaches the evidence behind each ID.
 `claims.check` then verifies every sentence against its evidence; on failure the model gets one
 retry with the checker's reasons, then the template sentences take over (faithful by
-construction). Generations are cached under hash(model, digest, prompt, schema, seed): CI replays
+construction). An answer that fails only by running past the word limit is retried as one
+sentence, held to that by the schema: two sentences, one carrying a 25-word player quote, rarely
+fit in 60 words, and a second try at two sentences mostly fails the same way (ADR-0009, round 3).
+Generations are cached under hash(model, digest, prompt, schema, seed): CI replays
 the cache and fails on a miss, so it costs nothing and gives the same result every run.
 """
 
@@ -72,6 +75,8 @@ BLIND = (
     "that is not in the facts. End every sentence with a full stop."
 )
 SENTENCES = 2  # what the model may write; the checker's limit (MAX_CLAIMS) stays for templates
+#: How the checker words a length failure ("72 words; the limit is 60").
+TOO_LONG = f"the limit is {MAX_WORDS}"
 
 # Free text: anything but %, straight or curly double quotes, a backslash, a line break, and the
 # brackets a model reaches for when it thinks the JSON is closing.
@@ -154,9 +159,11 @@ def facts(pack: Pack, *, with_attributions: bool = True) -> list[Fact]:
     return out
 
 
-def schema(listed: Sequence[Fact]) -> dict[str, Any]:
-    """The output the model is held to: one to three sentences, each naming one fact by ID and
-    matching that fact's pattern."""
+def schema(listed: Sequence[Fact], sentences: int = SENTENCES) -> dict[str, Any]:
+    """The output the model is held to: one to `sentences` sentences, each naming one fact by ID
+    and matching that fact's pattern."""
+    if not 1 <= sentences <= MAX_CLAIMS:
+        raise ValueError(f"sentences must be between 1 and {MAX_CLAIMS}")
     return {
         "type": "object",
         "additionalProperties": False,
@@ -165,7 +172,7 @@ def schema(listed: Sequence[Fact]) -> dict[str, Any]:
             "claims": {
                 "type": "array",
                 "minItems": 1,
-                "maxItems": SENTENCES,
+                "maxItems": sentences,
                 "items": {
                     "anyOf": [
                         {
@@ -195,8 +202,16 @@ def headings(pick: str) -> dict[str, str]:
     }
 
 
-def prompt(pack: Pack, *, with_attributions: bool = True, feedback: Sequence[str] = ()) -> str:
-    """The prompt for a pack; `with_attributions=False` is the research ablation (06_RAG)."""
+def prompt(
+    pack: Pack,
+    *,
+    with_attributions: bool = True,
+    feedback: Sequence[str] = (),
+    sentences: int = SENTENCES,
+) -> str:
+    """The prompt for a pack; `with_attributions=False` is the research ablation (06_RAG). With
+    `sentences=1` the retry asks for a single sentence; otherwise the text is unchanged, so cached
+    answers to it stay valid."""
     rules = RULES if with_attributions else BLIND
     heads = headings(pack.pick_title)
     lines: list[str] = []
@@ -212,7 +227,10 @@ def prompt(pack: Pack, *, with_attributions: bool = True, feedback: Sequence[str
     text += '\nAnswer with JSON only: {"claims": [{"fact": "...", "text": "..."}]}\n'
     if feedback:
         text += "\nYour last answer was rejected:\n" + "\n".join(f"- {r}" for r in feedback)
-        text += "\nAnswer again, fixing every point.\n"
+        if sentences == 1:
+            text += "\nAnswer again with one sentence only, fixing every point.\n"
+        else:
+            text += "\nAnswer again, fixing every point.\n"
     return text
 
 
@@ -421,10 +439,17 @@ def ask(
     seed: int,
     with_attributions: bool = True,
     feedback: Sequence[str] = (),
+    sentences: int = SENTENCES,
 ) -> Attempt:
     listed = facts(pack, with_attributions=with_attributions)
-    text = prompt(pack, with_attributions=with_attributions, feedback=feedback)
-    return attempt(backend.complete(text, seed=seed, schema=schema(listed)), listed, source)
+    text = prompt(pack, with_attributions=with_attributions, feedback=feedback, sentences=sentences)
+    answer = backend.complete(text, seed=seed, schema=schema(listed, sentences))
+    return attempt(answer, listed, source)
+
+
+def too_long(reasons: Sequence[str]) -> bool:
+    """Whether the checker rejected an answer for its length."""
+    return any(TOO_LONG in r for r in reasons)
 
 
 def explain(
@@ -435,11 +460,13 @@ def explain(
     *,
     seed: int,
 ) -> Outcome:
-    """Generate, check, retry once with the checker's reasons, then fall back to the template."""
+    """Generate, check, retry once with the checker's reasons (as one sentence when the first
+    answer ran too long), then fall back to the template."""
     first = ask(backend, pack, source, seed=seed)
     if not first.reasons:
         return Outcome(first.claims, "model", [first])
-    second = ask(backend, pack, source, seed=seed, feedback=first.reasons)
+    sentences = 1 if too_long(first.reasons) else SENTENCES
+    second = ask(backend, pack, source, seed=seed, feedback=first.reasons, sentences=sentences)
     if not second.reasons:
         return Outcome(second.claims, "model-retry", [first, second])
     return Outcome(template(), "template", [first, second])
