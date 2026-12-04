@@ -1,0 +1,181 @@
+{
+  "about": "Validation tuning on the full data (tune.yml run 47295552183, 2026-12-04), the first with the recency grid (ADR-0020). Not test-set numbers.",
+  "best": {
+    "blend.beta": 0.25,
+    "dpp.theta": 1.0,
+    "ease.lambda": 2000.0,
+    "ials.alpha": 5.0,
+    "ials.reg": 0.1,
+    "knn.shrinkage": 50.0,
+    "recency.half_life_days": 90.0
+  },
+  "games": 8000,
+  "grids": {
+    "blend": [
+      {
+        "beta": 0.0,
+        "ndcg_at_10": 0.02837610470193049
+      },
+      {
+        "beta": 0.25,
+        "ndcg_at_10": 0.06007520982909946
+      },
+      {
+        "beta": 0.5,
+        "ndcg_at_10": 0.05998645041077972
+      },
+      {
+        "beta": 0.75,
+        "ndcg_at_10": 0.060002326195572026
+      },
+      {
+        "beta": 1.0,
+        "ndcg_at_10": 0.05974741787169082
+      }
+    ],
+    "dpp": [
+      {
+        "ild_at_10": 0.823948770904023,
+        "ndcg_at_10": 0.05775993418500289,
+        "theta": 1.0,
+        "within_budget": true
+      },
+      {
+        "ild_at_10": 0.8029211974816116,
+        "ndcg_at_10": 0.0594334295961106,
+        "theta": 2.0,
+        "within_budget": true
+      },
+      {
+        "ild_at_10": 0.7943743140826313,
+        "ndcg_at_10": 0.05991414191681436,
+        "theta": 3.0,
+        "within_budget": true
+      },
+      {
+        "ild_at_10": 0.789381112421872,
+        "ndcg_at_10": 0.060390510913065625,
+        "theta": 4.0,
+        "within_budget": true
+      },
+      {
+        "ild_at_10": 0.7841330172216412,
+        "ndcg_at_10": 0.06049780603987647,
+        "theta": 6.0,
+        "within_budget": true
+      }
+    ],
+    "ease": [
+      {
+        "lambda": 100.0,
+        "ndcg_at_10": 0.05563507474009097
+      },
+      {
+        "lambda": 250.0,
+        "ndcg_at_10": 0.05773939090343945
+      },
+      {
+        "lambda": 500.0,
+        "ndcg_at_10": 0.058344870277717384
+      },
+      {
+        "lambda": 1000.0,
+        "ndcg_at_10": 0.05954766607362994
+      },
+      {
+        "lambda": 2000.0,
+        "ndcg_at_10": 0.05986700850800869
+      },
+      {
+        "lambda": 4000.0,
+        "ndcg_at_10": 0.058353960651890614
+      }
+    ],
+    "ials": [
+      {
+        "alpha": 1.0,
+        "ndcg_at_10": 0.028291102725038167,
+        "reg": 0.1
+      },
+      {
+        "alpha": 5.0,
+        "ndcg_at_10": 0.029395661782035502,
+        "reg": 0.1
+      },
+      {
+        "alpha": 20.0,
+        "ndcg_at_10": 0.025631003377535565,
+        "reg": 0.1
+      },
+      {
+        "alpha": 1.0,
+        "ndcg_at_10": 0.028734329561945843,
+        "reg": 1.0
+      },
+      {
+        "alpha": 5.0,
+        "ndcg_at_10": 0.028771320621970516,
+        "reg": 1.0
+      },
+      {
+        "alpha": 20.0,
+        "ndcg_at_10": 0.02427426271499516,
+        "reg": 1.0
+      },
+      {
+        "alpha": 1.0,
+        "ndcg_at_10": 0.02861560631196104,
+        "reg": 10.0
+      },
+      {
+        "alpha": 5.0,
+        "ndcg_at_10": 0.02895670689834373,
+        "reg": 10.0
+      },
+      {
+        "alpha": 20.0,
+        "ndcg_at_10": 0.02475761188850992,
+        "reg": 10.0
+      }
+    ],
+    "knn": [
+      {
+        "ndcg_at_10": 0.03509745223638738,
+        "shrinkage": 0.0
+      },
+      {
+        "ndcg_at_10": 0.035184990674874066,
+        "shrinkage": 10.0
+      },
+      {
+        "ndcg_at_10": 0.035726557743224245,
+        "shrinkage": 50.0
+      },
+      {
+        "ndcg_at_10": 0.035556304475131695,
+        "shrinkage": 200.0
+      }
+    ],
+    "recency": [
+      {
+        "half_life_days": null,
+        "ndcg_at_10": 0.04355621334535731
+      },
+      {
+        "half_life_days": 90.0,
+        "ndcg_at_10": 0.058344870277717384
+      },
+      {
+        "half_life_days": 180.0,
+        "ndcg_at_10": 0.05597295869930056
+      },
+      {
+        "half_life_days": 365.0,
+        "ndcg_at_10": 0.050721411430068475
+      }
+    ]
+  },
+  "run": "https://github.com/robertgeraldsenasin/whyfinder/actions/runs/47295552183",
+  "seconds": 1041.1,
+  "users": 5000
+}
