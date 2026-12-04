@@ -1,10 +1,11 @@
 """Fixed-budget tuning on the validation split (docs/spec/07_EVALUATION.md, "Protocol").
 
 One grid per model, in params.yaml under `tune`, searched in this order so each step builds on the
-last: EASE^R's λ, item-kNN's shrinkage, iALS's (reg, α), then the blend's β with the best λ, then
-DPP's θ on the best blend. Every candidate is scored by mean NDCG@10 on the same users. θ is chosen
-as the one with the highest ILD@10 whose NDCG@10 stays within `tune.dpp_ndcg_budget` of the blend
-ranked by score alone (04_ALGORITHMS.md §A6). Ties go to the earlier grid value.
+last: the recency half-life (EASE^R at the configured λ; ADR-0020), EASE^R's λ, item-kNN's
+shrinkage, iALS's (reg, α), then the blend's β with the best λ, then DPP's θ on the best blend.
+Every candidate is scored by mean NDCG@10 on the same users. θ is chosen as the one with the
+highest ILD@10 whose NDCG@10 stays within `tune.dpp_ndcg_budget` of the blend ranked by score alone
+(04_ALGORITHMS.md §A6). Ties go to the earlier grid value.
 """
 
 from __future__ import annotations
@@ -22,7 +23,15 @@ from whyfinder.core.blend import blend, scale_constant, score, top_k_rows
 from whyfinder.core.ease import ease
 from whyfinder.core.ials import fold_in, ials
 from whyfinder.eval import metrics
-from whyfinder.eval.harness import EvalSet, History, game_infos, top_n
+from whyfinder.eval.harness import (
+    EvalSet,
+    History,
+    coplay_cosine,
+    game_infos,
+    half_life,
+    model_gram,
+    top_n,
+)
 from whyfinder.graph.build import Weights, build_graph
 from whyfinder.graph.ppr import pi_rows
 from whyfinder.rerank.dpp import tfidf_vectors
@@ -50,8 +59,21 @@ def tune(es: EvalSet, games: pd.DataFrame, p: dict[str, Any], *, seed: int) -> d
 
     out: dict[str, Any] = {"users": len(es.users), "games": es.n_items, "grids": {}, "best": {}}
 
-    rows: list[dict[str, Any]] = [
-        {"lambda": float(lam), "ndcg_at_10": _ndcg(es, item_item(ease(G, float(lam))))[0]}
+    h = half_life(p)
+    if grid.get("recency_half_life_days"):
+        lam0 = float(p["ease"]["lambda"])
+        rows: list[dict[str, Any]] = []
+        for value in grid["recency_half_life_days"]:
+            candidate = None if value is None else float(value)
+            B0 = ease(model_gram(es, candidate, plain=G), lam0)
+            rows.append({"half_life_days": candidate, "ndcg_at_10": _ndcg(es, item_item(B0))[0]})
+        out["grids"]["recency"] = rows
+        h = _best(rows)["half_life_days"]
+        out["best"]["recency.half_life_days"] = h
+    G_model = model_gram(es, h, plain=G)
+
+    rows = [
+        {"lambda": float(lam), "ndcg_at_10": _ndcg(es, item_item(ease(G_model, float(lam))))[0]}
         for lam in grid["ease_lambda"]
     ]
     out["grids"]["ease"] = rows
@@ -94,12 +116,9 @@ def tune(es: EvalSet, games: pd.DataFrame, p: dict[str, Any], *, seed: int) -> d
 
     g = p["graph"]
     infos, features = game_infos(games, ids)
-    d = np.sqrt(np.maximum(np.diag(G), 1.0))
-    cos = G / np.outer(d, d)
-    np.fill_diagonal(cos, 0.0)
     graph = build_graph(
         infos,
-        cos,
+        coplay_cosine(G_model),
         weights=Weights(**g["weights"]),
         tags_per_game=int(g["tags_per_game"]),
         coplay_per_game=int(g["coplay_per_game"]),
@@ -107,7 +126,7 @@ def tune(es: EvalSet, games: pd.DataFrame, p: dict[str, Any], *, seed: int) -> d
     Pi, _ = pi_rows(
         graph, alpha=float(g["restart_alpha"]), eps=float(g["push_eps"]), top_m=int(g["top_m"])
     )
-    B = ease(G, lam)
+    B = ease(G_model, lam)
     c_B, c_Pi = scale_constant(B), scale_constant(Pi)
     rows = []
     blends: dict[float, np.ndarray] = {}

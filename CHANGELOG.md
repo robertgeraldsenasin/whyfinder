@@ -5,6 +5,10 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- EASE^R and the graph's co-play edges learn from recency-weighted co-occurrence (ADR-0020, #97): each training interaction counts 0.5^(age/180 days), rescaled to a mean of 1, so pairs played lately outweigh pairs from years ago. Scoring is unchanged and attributions stay exact. On the gate's validation sample Whyfinder goes from 0.0470 to 0.0608 NDCG@10 and from 0.1313 to 0.1465 Recall@20, against popularity's 0.0450 and 0.0995, with more of the catalogue covered and less popular lists. The tuner searches the half-life first. The demo and the API still run the v1.1.0 model until #98 carries the weighted matrix into the demo slice.
+
 ## [1.1.0] - 2026-11-28
 
 Mostly measurement. Model-written sentences get a second round and a judge that reads them, the

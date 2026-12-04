@@ -38,3 +38,36 @@ def test_build_features_caps_items_by_count_then_id() -> None:
     assert f.X.has_sorted_indices
     with pytest.raises(ValueError, match="item_cap"):
         build_features(train(), item_cap=0, alpha=1.0, eps=1.0)
+
+
+def test_ages_follow_the_stored_entries_of_x_and_count_back_from_the_newest_play() -> None:
+    df = train().assign(
+        date=pd.to_datetime(
+            ["2017-05-01", "2017-05-31", "2017-01-01", "2016-05-31", "2017-05-30", "2017-05-31"]
+        )
+    )
+    f = build_features(df.iloc[::-1], item_cap=3, alpha=1.0, eps=1.0)  # input order must not matter
+    rows, cols = f.X.nonzero()
+    users, games = f.users["user"].to_numpy(), f.items["game"].to_numpy()
+    expected = {
+        ("a", 5): 0.0,
+        ("a", 7): 150.0,
+        ("b", 5): 30.0,
+        ("c", 5): 365.0,
+        ("c", 7): 1.0,
+        ("c", 9): 0.0,
+    }
+    got = {(users[r], int(games[c])): float(a) for r, c, a in zip(rows, cols, f.ages, strict=True)}
+    assert got == expected
+
+
+def test_ages_are_nan_without_dates_and_duplicates_are_refused() -> None:
+    f = build_features(train(), item_cap=3, alpha=1.0, eps=1.0)
+    assert f.ages.shape == (f.X.nnz,)
+    assert np.all(np.isnan(f.ages))
+    dated = train().assign(date=pd.to_datetime(["2017-01-02"] * 5 + [None]))
+    ages = build_features(dated, item_cap=3, alpha=1.0, eps=1.0).ages
+    assert np.isnan(ages).sum() == 1
+    assert np.nanmax(ages) == 0.0
+    with pytest.raises(ValueError, match="duplicate"):
+        build_features(pd.concat([train(), train().head(1)]), item_cap=3, alpha=1.0, eps=1.0)

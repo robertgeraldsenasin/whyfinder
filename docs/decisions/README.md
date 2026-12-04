@@ -23,5 +23,6 @@ Architecture decision records in the Hasik format (context, options, decision, c
 | [0017](ADR-0017-starfall.md) | Starfall: a celestial redesign with impact, evidence and sound | Accepted (palette, type and frames superseded by 0018) |
 | [0018](ADR-0018-unmasked.md) | Unmasked: a theatrical redesign, with the picks dealt as cards | Accepted |
 | [0019](ADR-0019-api-on-the-demo-slice.md) | The API serves the demo-slice model and ships as an image | Accepted |
+| [0020](ADR-0020-recency-weighted-cooccurrence.md) | Recency-weighted co-occurrence for EASE^R and the co-play edges | Accepted (served once #98 lands) |
 
 New ADR: copy [ADR-template.md](ADR-template.md), take the next number, open a PR labelled `type:docs`.

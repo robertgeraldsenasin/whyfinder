@@ -25,7 +25,9 @@ history x_u ──► scores s_u = x_u · M ──► drop owned, apply filters 
 ## A2 · EASE^R (Steck, WWW 2019)
 
 A linear autoencoder with a zero-diagonal constraint, solved in closed form. With X the binary train
-matrix (m × n) and G = XᵀX:
+matrix (m × n) and G = XᵀX, recency-weighted (ADR-0020: G_ij = Σ_u √(w_ui·w_uj), with
+w_ui = 0.5^(age_ui / h) rescaled to mean 1 and ages counted back from the newest train interaction;
+`recency.half_life_days`, null for the plain count):
 
 $$P = (G + \lambda I)^{-1}, \qquad B_{ij} = -\frac{P_{ij}}{P_{jj}}\ (i \ne j), \qquad B_{jj} = 0$$
 
@@ -55,7 +57,7 @@ library at equal α, λ, f and seed (NDCG@10 within 2%).
 | game–tag | γ_tag · idf(tag) | top 20 tags per game |
 | game–developer | γ_dev | all |
 | game–publisher | γ_pub | all |
-| game–game (co-play) | γ_co · cosine on train columns | top 20 per game |
+| game–game (co-play) | γ_co · cosine of the recency-weighted Gram (A2) | top 20 per game |
 
 The γ's are tuned on validation. P = D⁻¹W is the random-walk matrix.
 

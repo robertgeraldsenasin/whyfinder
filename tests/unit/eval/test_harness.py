@@ -5,7 +5,8 @@ import pandas as pd
 import pytest
 
 from tests.unit.eval.data import synthetic
-from whyfinder.eval.harness import MODELS, eval_set, evaluate, top_n
+from whyfinder.core.baselines import gram
+from whyfinder.eval.harness import MODELS, eval_set, evaluate, half_life, model_gram, top_n
 from whyfinder.params import load_params
 
 
@@ -105,3 +106,38 @@ def test_peak_memory_stops_tracing_when_the_build_fails() -> None:
     with pytest.raises(ValueError, match="no"):
         peak_memory(boom)
     assert not tracemalloc.is_tracing()
+
+
+def dated(train: pd.DataFrame) -> pd.DataFrame:
+    """Give the synthetic interactions dates spread over two years, oldest first per user."""
+    days = (np.arange(len(train)) * 37) % 730
+    return train.assign(date=pd.Timestamp("2017-05-31") - pd.to_timedelta(days, unit="D"))
+
+
+def test_recency_weighting_changes_only_the_models_built_on_co_occurrence() -> None:
+    train, valid, games = synthetic()
+    es = eval_set(dated(train), valid, item_cap=32, alpha=1.0, eps=1.0)
+    p_on, p_off = params(), params()
+    p_off["recency"]["half_life_days"] = None
+    on = evaluate(es, games, p_on, seed=1, only=("popularity", "itemknn", "ease", "blend"))
+    off = evaluate(es, games, p_off, seed=1, only=("popularity", "itemknn", "ease", "blend"))
+    for name in ("popularity", "itemknn"):
+        assert on["models"][name]["per_user"] == off["models"][name]["per_user"]
+    assert on["models"]["ease"]["per_user"] != off["models"]["ease"]["per_user"]
+    assert on["models"]["blend"]["info"]["recency_half_life_days"] == 180.0
+    assert off["models"]["blend"]["info"]["recency_half_life_days"] is None
+
+
+def test_model_gram_is_the_plain_gram_when_off_or_when_every_play_is_equally_old() -> None:
+    train, valid, _ = synthetic()
+    es = eval_set(train, valid, item_cap=32, alpha=1.0, eps=1.0)
+    plain = gram(es.X)
+    np.testing.assert_array_equal(model_gram(es, None), plain)
+    assert model_gram(es, None, plain=plain) is plain
+    np.testing.assert_array_equal(model_gram(es, 30.0), plain)  # no dates: neutral weights
+    same_day = eval_set(
+        train.assign(date=pd.Timestamp("2017-05-31")), valid, item_cap=32, alpha=1.0, eps=1.0
+    )
+    np.testing.assert_allclose(model_gram(same_day, 30.0), plain, rtol=0, atol=1e-12)
+    assert half_life({"recency": {"half_life_days": 90}}) == 90.0
+    assert half_life({}) is None
