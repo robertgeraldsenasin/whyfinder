@@ -821,6 +821,7 @@
     border: var(--border);
     border-radius: 0;
     padding: 2px 6px;
+    min-height: 32px; /* a target a finger can hit */
   }
   .scrub {
     width: 160px;

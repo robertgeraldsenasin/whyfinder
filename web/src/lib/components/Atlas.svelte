@@ -1259,11 +1259,13 @@
     wake();
   }
 
-  function nearest(sx: number, sy: number): number | null {
+  /** The star within `radius` px of a screen point, nearest first. A finger needs more room than a
+   * mouse: 16 px under a cursor, 28 px under a fingertip (WCAG 2.5.8 asks for at least 24). */
+  function nearest(sx: number, sy: number, radius = 16): number | null {
     const games = app.slice?.games;
     if (!games) return null;
     let best: number | null = null;
-    let bestD = 16 * 16;
+    let bestD = radius * radius;
     games.forEach((g, i) => {
       const [x, y] = toScreen(g.x, g.y);
       const d = (x - sx) ** 2 + (y - sy) ** 2;
@@ -1302,7 +1304,7 @@
     wake();
   }
   function onPointerUp(e: PointerEvent): void {
-    if (drag && !drag.moved) app.inspect = nearest(e.clientX, e.clientY);
+    if (drag && !drag.moved) app.inspect = nearest(e.clientX, e.clientY, e.pointerType === 'touch' ? 28 : 16);
     drag = null;
   }
   function onWheel(e: WheelEvent): void {
@@ -1415,6 +1417,20 @@
       if (falls.length && (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter')) finishFall(performance.now());
     };
     const onFirst = () => sfx.unlock();
+    // The canvas is fixed to the window, but on a phone the sky's band scrolls with the page.
+    // Measuring it only on resize left a star chosen while scrolled down centred on where the band
+    // used to be, often off the screen. Measure again on every scroll, once per frame.
+    let scrollQueued = false;
+    const onScroll = () => {
+      if (scrollQueued) return;
+      scrollQueued = true;
+      requestAnimationFrame(() => {
+        scrollQueued = false;
+        measureStage();
+        wake();
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', resize);
     window.addEventListener('keydown', onKey);
     window.addEventListener('pointerdown', onFirst, { capture: true });
@@ -1423,6 +1439,7 @@
     document.fonts?.ready.then(() => wake());
     return () => {
       ro.disconnect();
+      window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', resize);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('pointerdown', onFirst, { capture: true });
@@ -1440,6 +1457,7 @@
   onpointerdown={onPointerDown}
   onpointermove={onPointerMove}
   onpointerup={onPointerUp}
+  onpointercancel={() => (drag = null)}
   onpointerleave={() => {
     hovered = null;
     tooltip = null;
@@ -1482,6 +1500,13 @@
   }
   .atlas:active {
     cursor: grabbing;
+  }
+  /* On a touch screen a vertical swipe on the sky scrolls the page (the sky fills most of a phone's
+     first screen); a sideways drag still pans it. */
+  @media (pointer: coarse) {
+    .atlas {
+      touch-action: pan-y;
+    }
   }
   .impact {
     position: fixed;

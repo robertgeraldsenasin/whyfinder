@@ -17,6 +17,20 @@
   function choose(t: number): void {
     app.selected = t;
     sfx.select();
+    reveal();
+  }
+
+  /** When the detail sits below the hand (one-column layouts), a tap changed something off the
+   * screen and seemed to do nothing: bring the detail into view. Beside the hand, leave it be. */
+  function reveal(): void {
+    requestAnimationFrame(() => {
+      const detail = document.getElementById('pick-detail');
+      if (!detail) return;
+      const top = detail.getBoundingClientRect().top;
+      if (top > window.innerHeight - 120 || top < 0) {
+        detail.scrollIntoView({ behavior: app.reducedMotion ? 'auto' : 'smooth', block: 'start' });
+      }
+    });
   }
 
   function onKey(e: KeyboardEvent): void {

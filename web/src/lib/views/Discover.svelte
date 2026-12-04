@@ -382,17 +382,25 @@
       --lockup: clamp(48px, 15vw, 96px);
     }
   }
-  @media (max-width: 760px) {
-    .title {
-      padding: var(--space-3) var(--space-4) var(--space-6);
-    }
+  /* One column on phones, and on any screen too short for side-by-side panels (a phone held
+     sideways is about 400 px tall: the side-by-side layout left a 316 px column scrolling inside a
+     page the sky would not let scroll). */
+  @media (max-width: 760px), (max-width: 1180px) and (max-height: 600px) {
     .discover,
     .discover.has-detail {
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas: 'stage' 'left' 'right';
-      grid-template-rows: 46vh auto auto;
+      grid-template-rows: max(46vh, 200px) auto auto;
       height: auto;
       padding: 0 var(--space-3) var(--space-4);
+    }
+    .left {
+      overflow: visible;
+    }
+  }
+  @media (max-width: 760px) {
+    .title {
+      padding: var(--space-3) var(--space-4) var(--space-6);
     }
     .lead {
       font-size: var(--text-md);
