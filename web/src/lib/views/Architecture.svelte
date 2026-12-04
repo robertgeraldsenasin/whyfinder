@@ -72,22 +72,34 @@
   let chosen = $state('worker');
   let active = $state<string | null>(null);
   let replaying = $state<string | null>(null);
+  // A node picked during a replay stays picked: the replay keeps lighting its path but no longer
+  // swaps the panel under the reader's finger.
+  let pinned = false;
+
+  function choose(id: string): void {
+    chosen = id;
+    if (replaying) pinned = true;
+  }
 
   async function replay(kind: 'request' | 'build'): Promise<void> {
-    if (kind === 'request' && !app.result && app.history.length === 0) {
-      const g = app.slice?.games ?? [];
-      app.history = ['Portal 2', 'Half-Life 2', 'Undertale'].map((t) => ({ index: g.findIndex((x) => x.title === t), hours: 20 })).filter((h) => h.index >= 0);
-    }
-    if (kind === 'request') await app.find();
-    const path = kind === 'request' ? ['worker', 'ease', 'push', 'blend', 'dpp', 'explain', 'ui'] : ['ucsd', 'fetch', 'parse', 'clean', 'kcore', 'split', 'slice', 'py', 'goldens'];
     replaying = kind;
-    for (const id of path) {
-      active = id;
-      chosen = id;
-      await new Promise((r) => setTimeout(r, app.reducedMotion ? 350 : 520));
+    pinned = false;
+    try {
+      if (kind === 'request' && !app.result && app.history.length === 0) {
+        const g = app.slice?.games ?? [];
+        app.history = ['Portal 2', 'Half-Life 2', 'Undertale'].map((t) => ({ index: g.findIndex((x) => x.title === t), hours: 20 })).filter((h) => h.index >= 0);
+      }
+      if (kind === 'request') await app.find();
+      const path = kind === 'request' ? ['worker', 'ease', 'push', 'blend', 'dpp', 'explain', 'ui'] : ['ucsd', 'fetch', 'parse', 'clean', 'kcore', 'split', 'slice', 'py', 'goldens'];
+      for (const id of path) {
+        active = id;
+        if (!pinned) chosen = id;
+        await new Promise((r) => setTimeout(r, app.reducedMotion ? 350 : 520));
+      }
+    } finally {
+      active = null;
+      replaying = null;
     }
-    active = null;
-    replaying = null;
   }
 
   $effect(() => {
@@ -137,8 +149,8 @@
           transform={`translate(${p.x} ${p.y})`}
           role="button"
           tabindex="0"
-          onclick={() => (chosen = n.id)}
-          onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), (chosen = n.id))}
+          onclick={() => choose(n.id)}
+          onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), choose(n.id))}
         >
           <rect width={NODE_W} height={NODE_H} rx="2" />
           <text class="t" x="12" y="24">{n.title}</text>
