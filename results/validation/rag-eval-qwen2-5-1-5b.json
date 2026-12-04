@@ -5,14 +5,32 @@
   "claim_support_before_fallback": 0.9692307692307692,
   "digest": "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b",
   "entailment": {
+    "gemma3:12b": {
+      "digest": "b92b218582c521ba287f38f1d6057dcd3c6cbff036f13cac97b5d861f5e58ec3",
+      "self_judged": false,
+      "served_model_sentences": {
+        "contradicted": 0.36923076923076925,
+        "entailed": 0.4153846153846154,
+        "invalid": 0.0,
+        "neutral": 0.2153846153846154,
+        "sentences": 65
+      },
+      "template_sentences": {
+        "contradicted": 0.0,
+        "entailed": 0.9932885906040269,
+        "invalid": 0.0,
+        "neutral": 0.006711409395973154,
+        "sentences": 149
+      }
+    },
     "qwen2.5:7b": {
       "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
       "self_judged": false,
       "served_model_sentences": {
-        "contradicted": 0.07692307692307693,
+        "contradicted": 0.06153846153846154,
         "entailed": 0.3384615384615385,
         "invalid": 0.0,
-        "neutral": 0.5846153846153846,
+        "neutral": 0.6,
         "sentences": 65
       },
       "template_sentences": {
@@ -36,7 +54,7 @@
   "served_adds_nothing": 0.18461538461538463,
   "served_model_claims": 65,
   "served_parroted": 0.03076923076923077,
-  "served_unfinished": 0.12307692307692308,
+  "served_unfinished": 0.1076923076923077,
   "top1_cited_with_attributions": 1.0,
   "top1_cited_without_attributions": 0.4166666666666667
 }

@@ -5,15 +5,33 @@
   "claim_support_before_fallback": 0.9912280701754386,
   "digest": "46e0c10c039e019119339687c3c1757cc81b9da49709a3b3924863ba87ca666e",
   "entailment": {
+    "gemma3:12b": {
+      "digest": "b92b218582c521ba287f38f1d6057dcd3c6cbff036f13cac97b5d861f5e58ec3",
+      "self_judged": false,
+      "served_model_sentences": {
+        "contradicted": 0.13953488372093023,
+        "entailed": 0.8372093023255814,
+        "invalid": 0.0,
+        "neutral": 0.023255813953488372,
+        "sentences": 86
+      },
+      "template_sentences": {
+        "contradicted": 0.0,
+        "entailed": 0.9932885906040269,
+        "invalid": 0.0,
+        "neutral": 0.006711409395973154,
+        "sentences": 149
+      }
+    },
     "qwen2.5:7b": {
       "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
       "self_judged": false,
       "served_model_sentences": {
-        "contradicted": 0.09523809523809523,
-        "entailed": 0.6547619047619048,
+        "contradicted": 0.13953488372093023,
+        "entailed": 0.627906976744186,
         "invalid": 0.0,
-        "neutral": 0.25,
-        "sentences": 84
+        "neutral": 0.23255813953488372,
+        "sentences": 86
       },
       "template_sentences": {
         "contradicted": 0.040268456375838924,
@@ -24,7 +42,7 @@
       }
     }
   },
-  "fallback_rate": 0.3,
+  "fallback_rate": 0.05,
   "first_try_pass_rate": 0.48333333333333334,
   "first_try_rejections": {
     "claim schema": 3,
@@ -32,12 +50,12 @@
     "the limit is": 28
   },
   "model": "llama3.1:8b",
-  "pass_within_two_tries": 0.7,
+  "pass_within_two_tries": 0.95,
   "seed": 20261117,
-  "served_adds_nothing": 0.3333333333333333,
-  "served_model_claims": 84,
+  "served_adds_nothing": 0.3953488372093023,
+  "served_model_claims": 86,
   "served_parroted": 0.0,
-  "served_unfinished": 0.023809523809523808,
+  "served_unfinished": 0.023255813953488372,
   "top1_cited_with_attributions": 0.3333333333333333,
   "top1_cited_without_attributions": 0.48333333333333334
 }

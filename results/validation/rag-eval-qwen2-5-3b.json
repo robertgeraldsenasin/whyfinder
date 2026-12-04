@@ -5,15 +5,33 @@
   "claim_support_before_fallback": 0.990909090909091,
   "digest": "357c53fb659c5076de1d65ccb0b397446227b71a42be9d1603d46168015c9e4b",
   "entailment": {
+    "gemma3:12b": {
+      "digest": "b92b218582c521ba287f38f1d6057dcd3c6cbff036f13cac97b5d861f5e58ec3",
+      "self_judged": false,
+      "served_model_sentences": {
+        "contradicted": 0.19607843137254902,
+        "entailed": 0.7647058823529411,
+        "invalid": 0.0,
+        "neutral": 0.0392156862745098,
+        "sentences": 102
+      },
+      "template_sentences": {
+        "contradicted": 0.0,
+        "entailed": 0.9932885906040269,
+        "invalid": 0.0,
+        "neutral": 0.006711409395973154,
+        "sentences": 149
+      }
+    },
     "qwen2.5:7b": {
       "digest": "845dbda0ea48ed749caafd9e6037047aa19acfcfd82e704d7ca97d631a0b697e",
       "self_judged": false,
       "served_model_sentences": {
-        "contradicted": 0.2,
-        "entailed": 0.63,
+        "contradicted": 0.19607843137254902,
+        "entailed": 0.6176470588235294,
         "invalid": 0.0,
-        "neutral": 0.17,
-        "sentences": 100
+        "neutral": 0.18627450980392157,
+        "sentences": 102
       },
       "template_sentences": {
         "contradicted": 0.040268456375838924,
@@ -24,19 +42,19 @@
       }
     }
   },
-  "fallback_rate": 0.08333333333333333,
+  "fallback_rate": 0.0,
   "first_try_pass_rate": 0.8666666666666667,
   "first_try_rejections": {
     "outside the pick and the history": 1,
     "the limit is": 8
   },
   "model": "qwen2.5:3b",
-  "pass_within_two_tries": 0.9166666666666666,
+  "pass_within_two_tries": 1.0,
   "seed": 20261117,
-  "served_adds_nothing": 0.18,
-  "served_model_claims": 100,
+  "served_adds_nothing": 0.18627450980392157,
+  "served_model_claims": 102,
   "served_parroted": 0.0,
-  "served_unfinished": 0.02,
+  "served_unfinished": 0.0196078431372549,
   "top1_cited_with_attributions": 0.45,
   "top1_cited_without_attributions": 0.45
 }

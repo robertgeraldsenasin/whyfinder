@@ -210,6 +210,46 @@ def test_a_rejected_answer_gets_one_retry_with_the_reasons() -> None:
     assert out.attempts[0].reasons
 
 
+LONG = json.dumps(
+    {
+        "claims": [
+            {
+                "fact": "A1",
+                "text": "Dead Cells, " + "a game you clearly enjoyed a lot, " * 4 + "50%.",
+            },
+            {
+                "fact": "Q1",
+                "text": f"One player said \u201c{QUOTE}\u201d and " + "so on, " * 8 + ".",
+            },
+        ]
+    }
+)
+
+
+def test_a_too_long_answer_is_retried_as_one_sentence_held_by_the_schema() -> None:
+    backend = Script(LONG, GOOD)
+    out = explain(PACK, SOURCE, backend, lambda: template(PACK), seed=1)
+    assert out.used == "model-retry"
+    assert any("the limit is 60" in r for r in out.attempts[0].reasons)
+    assert backend.schemas[0]["properties"]["claims"]["maxItems"] == 2
+    assert backend.schemas[1]["properties"]["claims"]["maxItems"] == 1
+    assert backend.schemas[1] == schema(facts(PACK), 1)
+    assert backend.prompts[1].endswith("Answer again with one sentence only, fixing every point.\n")
+
+
+def test_other_rejections_keep_the_two_sentence_retry_and_its_cached_prompt() -> None:
+    backend = Script(BAD, GOOD)
+    out = explain(PACK, SOURCE, backend, lambda: template(PACK), seed=1)
+    assert backend.schemas[1] == schema(facts(PACK))
+    # Unchanged text, so the answers cached for these retries in round 2 still replay.
+    assert backend.prompts[1] == prompt(PACK, feedback=out.attempts[0].reasons)
+    assert backend.prompts[1].endswith("Answer again, fixing every point.\n")
+    with pytest.raises(ValueError, match="sentences"):
+        schema(facts(PACK), 0)
+    with pytest.raises(ValueError, match="sentences"):
+        schema(facts(PACK), 4)
+
+
 def test_two_rejections_fall_back_to_the_template() -> None:
     out = explain(PACK, SOURCE, Script("{}", BAD), lambda: template(PACK), seed=1)
     assert out.used == "template"

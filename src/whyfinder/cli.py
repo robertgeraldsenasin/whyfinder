@@ -533,7 +533,7 @@ def rag_eval(
             "--judges",
             help="Ollama models that label entailment, comma-separated; empty to skip.",
         ),
-    ] = "qwen2.5:7b",
+    ] = "qwen2.5:7b,gemma3:12b",
     cases: Annotated[int, typer.Option(help="Picks to explain.")] = 60,
     cache: Annotated[Path, typer.Option(help="Generation cache (JSON lines).")] = LLM_CACHE,
     out: Annotated[
@@ -575,13 +575,15 @@ def rag_eval(
     for history, explanation in grounding.sample(served, cases, seed=seed):
         pack, source = grounding.facts(served, history, explanation)
         sample.append(Case(pack, source, partial(template, pack)))
-    report = run(sample, backend, seed=seed, judges=judges)
+    try:
+        report = run(sample, backend, seed=seed, judges=judges)
+    finally:
+        if mode == "fill":
+            store.save()  # keep what was asked even if the run dies, so a rerun resumes from it
     if out is None:
         slug = "".join(c if c.isalnum() else "-" for c in model_name)
         out = RAG_EVAL.parent / f"rag-eval-{slug}.json"
     text = json.dumps(report, indent=2, sort_keys=True) + "\n"
-    if mode == "fill":
-        store.save()
     if check:
         if not out.exists() or out.read_text() != text:
             typer.echo(text)
