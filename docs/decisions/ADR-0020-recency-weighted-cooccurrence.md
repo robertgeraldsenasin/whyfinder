@@ -98,6 +98,18 @@ record does not move it, but the model card should name the stronger baseline. T
 come from the 5% CI subsample; full-data validation (`tune.yml`) and the next release are what
 count.
 
+**Full-data validation** (`tune.yml` run 47295552183, 5,000 users, 8,000 games,
+`results/validation/tune-2026-12-04.json`; no gap between train and the scored interactions).
+EASE^R alone at λ = 500 scores 0.0436 NDCG@10 with recency off, 0.0583 at h = 90, 0.0560 at
+h = 180 and 0.0507 at h = 365, so the gain holds on the full data and is larger there than on the
+subsample. The tuner then picks λ = 2,000 and β = 0.25, giving the blend 0.0601 and Whyfinder (θ = 1)
+0.0578, against 0.0441 and 0.0413 in the November tune without recency.
+
+On the full data with no gap it prefers h = 90. On the subsample, 180 days scored higher with and
+without test's four-month gap, and with the gap 90 days was the setting whose interval crossed
+zero. Test has the gap, so params keep h = 180 and λ = 500 for now. Choosing h and λ together under
+a simulated gap, on the full data, is the next step before the release (#98 is the other).
+
 ## Consequences
 
 - The gate scores the new model on every PR; main's results stay the reference until the next
