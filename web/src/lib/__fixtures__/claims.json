@@ -46,6 +46,7 @@
     "catalogue": [
       "Portal",
       "Portal 2",
+      "Portal 2: Rebirth",
       "Team Fortress 2",
       "Left 4 Dead 2",
       "Half-Life 2",
@@ -222,6 +223,24 @@
         }
       ],
       "reasons": []
+    },
+    {
+      "name": "an outside game whose title extends an allowed one is caught",
+      "claims": [
+        {
+          "text": "Portal 2 counted for 41%, like Portal 2: Rebirth.",
+          "evidence": [
+            {
+              "type": "attribution",
+              "game_id": "620",
+              "share": 0.4125
+            }
+          ]
+        }
+      ],
+      "reasons": [
+        "names a game outside the pick and the history: Portal 2: Rebirth"
+      ]
     },
     {
       "name": "an outside game written without its trademark sign is caught",

@@ -12,6 +12,7 @@ and [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The claim checker missed a game outside the facts whose title extends an allowed one: with "The Binding of Isaac" in the history, "The Binding of Isaac: Rebirth" passed, because allowed titles were blanked out of the sentence first. Both checkers (Python and the browser twin) now match every title longest first, allowed or not; the shared cases cover it, and every cached generation's verdict is unchanged.
 - The Python model behind the goldens and the API blended without the top-500-per-row cut that the browser engine and the evaluation harness apply. It cut nothing on a 500-game slice, so nothing showed until the slice grew; it applies the cut now.
 
 ## [1.1.0] - 2026-11-28

@@ -50,7 +50,9 @@ def gram(
         return (X.T @ X).toarray().astype(np.int64), len(users)
     order = np.lexsort((col, user_index))  # CSR order: by user, then game
     X = sp.csr_matrix(
-        (np.ones(len(rows)), (user_index[order], col[order])), shape=(len(users), len(games))
+        (np.ones(len(rows), dtype=np.float64), (user_index[order], col[order])),
+        shape=(len(users), len(games)),
+        dtype=np.float64,
     )
     X.sort_indices()
     ages = interaction_ages(train, rows)[order]

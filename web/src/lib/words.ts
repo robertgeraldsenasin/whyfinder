@@ -150,15 +150,24 @@ export function names(text: string, title: string): boolean {
 }
 
 /** Catalogue titles a sentence names, outside its quotes, that are not allowed, with or without
- * their trademark signs. Allowed titles are blanked first, longest first, so "Portal 2" never
- * reads as "Portal". */
+ * their trademark signs. Titles are matched longest first, allowed or not, and each match is
+ * blanked: so "Portal 2" (allowed) never reads as "Portal", and an allowed "The Binding of Isaac"
+ * does not hide "The Binding of Isaac: Rebirth" written next to it. */
 export function unlistedGames(text: string, quotes: string[], catalogue: string[], allowed: Set<string>): string[] {
   let rest = text;
   for (const quote of quotes) rest = rest.replaceAll(quote, ' ');
   rest = bare(rest);
-  const blank = [...new Set([...allowed].map(bare))].sort((a, b) => b.length - a.length);
-  for (const title of blank) rest = rest.replace(named(title, 'gu'), ' ');
-  return catalogue.filter((title) => !allowed.has(title) && bare(title).length > 3 && named(bare(title)).test(rest));
+  const allowedBare = new Set([...allowed].map(bare));
+  const outside = new Set(catalogue.filter((t) => !allowed.has(t) && bare(t).length > 3).map(bare));
+  const order = [...new Set([...allowedBare, ...outside])].sort((a, b) => b.length - a.length || (a < b ? -1 : a > b ? 1 : 0));
+  const found = new Set<string>();
+  for (const title of order) {
+    if (named(title).test(rest)) {
+      if (!allowedBare.has(title)) found.add(title);
+      rest = rest.replace(named(title, 'gu'), ' ');
+    }
+  }
+  return catalogue.filter((title) => !allowed.has(title) && bare(title).length > 3 && found.has(bare(title)));
 }
 
 /**
