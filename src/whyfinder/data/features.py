@@ -19,6 +19,9 @@ class Features:
     X: sp.csr_matrix
     users: pd.DataFrame  # columns: row, user
     items: pd.DataFrame  # columns: col, game, train_count
+    #: Days before the newest train interaction, one per stored entry of X (aligned with X.data);
+    #: NaN where the interaction has no date or the frame has no `date` column (ADR-0020).
+    ages: np.ndarray
 
 
 def confidence(hours: np.ndarray, alpha: float, eps: float) -> np.ndarray:
@@ -51,4 +54,24 @@ def build_features(train: pd.DataFrame, *, item_cap: int, alpha: float, eps: flo
     values = confidence(rows["hours"].to_numpy(), alpha, eps)
     X = sp.csr_matrix((values, (r, c)), shape=(len(users), len(kept)), dtype=np.float64)
     X.sort_indices()
-    return Features(X=X, users=users, items=kept)
+    if X.nnz != len(rows):
+        raise ValueError("train has duplicate (user, game) rows; the data contract forbids them")
+    # CSR stores entries by row, then column: the same order lexsort gives the input rows.
+    ages = interaction_ages(train, rows)[np.lexsort((c, r))]
+    return Features(X=X, users=users, items=kept, ages=ages)
+
+
+def interaction_ages(train: pd.DataFrame, rows: pd.DataFrame) -> np.ndarray:
+    """Age in days of each of `rows`, counted back from the newest interaction in `train`.
+
+    The clock is the data's own (the train cut-off), never the wall clock. NaN where there is no
+    date.
+    """
+    if "date" not in rows.columns:
+        return np.full(len(rows), np.nan)
+    newest = pd.to_datetime(train["date"]).max()
+    dates = pd.to_datetime(rows["date"])
+    if pd.isna(newest):
+        return np.full(len(rows), np.nan)
+    days = (newest - dates) / pd.Timedelta(days=1)
+    return np.asarray(days.to_numpy(dtype=np.float64, na_value=np.nan), dtype=np.float64)

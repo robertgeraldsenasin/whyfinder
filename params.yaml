@@ -15,6 +15,8 @@ split:                    # ADR-0002
   max_missing_date: 0.10  # above this, fall back to leave-last-out
 ease:
   lambda: 500.0
+recency:                  # ADR-0020: EASE^R and co-play edges learn from recency-weighted co-occurrence
+  half_life_days: 180     # a play's weight halves every 180 days before the train cut-off; null = off
 demo:                     # ADR-0015: the slice the browser engine runs on
   games: 500
   layout_neighbors: 10
@@ -54,6 +56,7 @@ rag:
   hnsw: {M: 16, ef_construction: 200, ef_search: 64}
   rrf_k: 60
 tune:                     # fixed-budget grids searched on validation by `whyfinder tune`
+  recency_half_life_days: [null, 90, 180, 365]
   ease_lambda: [100, 250, 500, 1000, 2000, 4000]
   knn_shrinkage: [0, 10, 50, 200]
   ials_reg: [0.1, 1.0, 10.0]

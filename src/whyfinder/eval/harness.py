@@ -34,6 +34,7 @@ from whyfinder.core.baselines import gram, item_knn, popularity
 from whyfinder.core.blend import blend, scale_constant, score, top_k_rows
 from whyfinder.core.ease import ease
 from whyfinder.core.ials import fold_in, ials
+from whyfinder.core.recency import recency_weights, weighted_gram
 from whyfinder.data.features import build_features
 from whyfinder.eval import metrics
 from whyfinder.graph.build import GameInfo, Weights, build_graph, check_graph
@@ -57,6 +58,8 @@ class EvalSet:
     users: list[str]
     rows: np.ndarray
     relevant: list[set[int]]
+    #: Age in days of each stored entry of X (aligned with X.data; NaN without a date).
+    ages: np.ndarray
 
     @property
     def n_items(self) -> int:
@@ -100,7 +103,23 @@ def eval_set(
         users=[str(u) for u in users],
         rows=rows,
         relevant=relevant,
+        ages=features.ages,
     )
+
+
+def half_life(p: dict[str, Any]) -> float | None:
+    """`recency.half_life_days` from params, or None when recency weighting is off (ADR-0020)."""
+    value = p.get("recency", {}).get("half_life_days")
+    return None if value is None else float(value)
+
+
+def model_gram(es: EvalSet, h: float | None, plain: np.ndarray | None = None) -> np.ndarray:
+    """The Gram matrix EASE^R and the co-play edges are built from: recency-weighted with
+    half-life h days, or the plain co-occurrence counts (`plain`, if already computed) when h is
+    None."""
+    if h is None:
+        return gram(es.X) if plain is None else plain
+    return weighted_gram(es.X, recency_weights(es.ages, h))
 
 
 def top_n(scores: np.ndarray, owned: set[int], game_ids: np.ndarray, n: int) -> list[int]:
@@ -173,6 +192,14 @@ class Built:
     info: dict[str, Any] = field(default_factory=dict)
 
 
+def coplay_cosine(G: np.ndarray) -> np.ndarray:
+    """S_ij = G_ij / √(max(G_ii, 1)·max(G_jj, 1)), zero diagonal (the graph's co-play weights)."""
+    d = np.sqrt(np.maximum(np.diag(G), 1.0))
+    cos = G / np.outer(d, d)
+    np.fill_diagonal(cos, 0.0)
+    return np.asarray(cos, dtype=np.float64)
+
+
 def game_infos(games: pd.DataFrame, game_ids: np.ndarray) -> tuple[list[GameInfo], list[list[str]]]:
     meta = games.drop_duplicates("game").set_index("game").reindex(game_ids)
 
@@ -209,6 +236,10 @@ def build_models(
 
     t = time.perf_counter()
     G = gram(es.X)
+    # EASE^R and the graph's co-play edges learn from recency-weighted co-occurrence when params
+    # ask for it (ADR-0020); item-kNN stays the plain-count baseline of §A1.
+    h = half_life(p)
+    G_model = model_gram(es, h, plain=G)
     t_gram = time.perf_counter() - t
 
     if "popularity" in only:
@@ -228,16 +259,14 @@ def build_models(
     served_model: Served | None = None
     if need_b:
         t = time.perf_counter()
-        B, peak = peak_memory(lambda: ease(G, float(p["ease"]["lambda"])))
+        B, peak = peak_memory(lambda: ease(G_model, float(p["ease"]["lambda"])))
         built_b = t_gram + time.perf_counter() - t
         if "ease" in only:
             built["ease"] = Built(item_item(B), built_b, {"peak_mb": round(peak / 2**20, 1)})
     if need_pi:
         t = time.perf_counter()
         g = p["graph"]
-        d = np.sqrt(np.maximum(np.diag(G), 1.0))
-        cos = G / np.outer(d, d)
-        np.fill_diagonal(cos, 0.0)
+        cos = coplay_cosine(G_model)
         graph = build_graph(
             infos,
             cos,
@@ -261,7 +290,12 @@ def build_models(
             blend(B, Pi, float(p["blend"]["beta"]), c_B, c_Pi), int(p["blend"]["top_k_per_row"])
         )
         seconds = time.perf_counter() - t
-        info = {"c_B": c_B, "c_Pi": c_Pi, "beta": float(p["blend"]["beta"])}
+        info = {
+            "c_B": c_B,
+            "c_Pi": c_Pi,
+            "beta": float(p["blend"]["beta"]),
+            "recency_half_life_days": h,
+        }
         served_model = Served(
             M=M,
             B=B,
