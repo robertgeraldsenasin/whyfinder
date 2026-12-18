@@ -3,6 +3,7 @@
   import Atlas from './lib/components/Atlas.svelte';
   import InspectCard from './lib/components/InspectCard.svelte';
   import TopBar from './lib/components/TopBar.svelte';
+  import { settings } from './lib/settings.svelte';
   import { app, viewFromHash } from './lib/state.svelte';
   import Architecture from './lib/views/Architecture.svelte';
   import Discover from './lib/views/Discover.svelte';
@@ -15,10 +16,22 @@
     pi: 'Tracing links between games',
   };
 
+  // The theme in effect (ADR-0024): the setting, or the device's when it is System. Read the saved
+  // settings now, so the first paint keeps the theme the page was opened in.
+  settings.load();
+  $effect(() => settings.apply());
+
   onMount(() => {
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     app.reducedMotion = motion.matches;
     motion.addEventListener('change', (e) => (app.reducedMotion = e.matches));
+    const light = matchMedia('(prefers-color-scheme: light)');
+    settings.deviceLight = light.matches;
+    light.addEventListener('change', (e) => (settings.deviceLight = e.matches));
+    // Side by side needs the width for three columns and the height for the sky between them.
+    const wide = matchMedia('(min-width: 1100px) and (min-height: 601px)');
+    app.wide = wide.matches;
+    wide.addEventListener('change', (e) => (app.wide = e.matches));
     app.view = viewFromHash(location.hash);
     const onHash = () => (app.view = viewFromHash(location.hash));
     window.addEventListener('popstate', onHash);
@@ -94,7 +107,7 @@
   }
   .meter {
     height: 8px;
-    background: var(--velvet);
+    background: var(--surface-solid);
     border: var(--border);
     transform: skewX(-20deg);
     overflow: hidden;

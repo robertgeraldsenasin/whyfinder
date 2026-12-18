@@ -64,6 +64,8 @@ export function viewFromHash(hash: string): View {
 class AppState {
   view = $state<View>('discover');
   reducedMotion = $state(false);
+  /** Side by side (the sky between your hand and the pick) or stacked with tabs and a sheet. */
+  wide = $state(true);
   slice = $state.raw<Slice | null>(null);
   model = $state.raw<ModelFile | null>(null);
   /** The served catalogue's manifest (ADR-0022), or null when the slice serves. */

@@ -34,7 +34,7 @@
       <g stroke="var(--quantum-text)" stroke-width="2.4" stroke-linecap="round" fill="none">
         <path d="M14 16 L31 30" /><path d="M50 12 L31 30" /><path d="M31 30 L32 47" />
       </g>
-      <g fill="var(--bone)"><circle cx="14" cy="16" r="3.8" /><circle cx="50" cy="12" r="3.8" /><circle cx="31" cy="30" r="3.4" /></g>
+      <g fill="var(--text)"><circle cx="14" cy="16" r="3.8" /><circle cx="50" cy="12" r="3.8" /><circle cx="31" cy="30" r="3.4" /></g>
       <path fill="var(--crimson-hot)" d="M32 37 L34.6 45.4 L43 48 L34.6 50.6 L32 59 L29.4 50.6 L21 48 L29.4 45.4 Z" />
     </svg>
     {#if !(app.view === 'discover' && app.history.length === 0)}<Wordmark size={27} />{/if}
@@ -84,6 +84,9 @@
     height: 68px;
     padding: 0 var(--space-5);
     background: linear-gradient(var(--bg), color-mix(in srgb, var(--bg) 0%, transparent));
+  }
+  :global([data-theme='light']) .bar {
+    background: var(--bg);
   }
   .brand {
     display: inline-flex;

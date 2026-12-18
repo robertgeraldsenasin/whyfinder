@@ -4,8 +4,9 @@ A black-box recommender wears a mask; Whyfinder takes it off. The demo is a stag
 star is a game, placed by the players it shares with other games. Your games are the cast. When you
 ask for picks, ten cards are dealt into the sky, Ace to 10, and every card shows its hand: the lines
 between your stars and a pick are the exact reasons. The sky carries the spectacle; the reading
-panels stay solid and calm. Decision record: [ADR-0018](../decisions/ADR-0018-unmasked.md)
-(closeness and flashes: ADR-0017; motion: ADR-0016).
+panels stay solid and calm. Decision records: [ADR-0018](../decisions/ADR-0018-unmasked.md), and
+[ADR-0024](../decisions/ADR-0024-sky-and-hand.md) for the layout, the art cards and the light
+theme (closeness and flashes: ADR-0017; motion: ADR-0016).
 
 Tokens: [`docs/design/tokens.css`](../design/tokens.css). Logo: [`docs/design/logo.svg`](../design/logo.svg).
 
@@ -43,6 +44,31 @@ Tokens: [`docs/design/tokens.css`](../design/tokens.css). Logo: [`docs/design/lo
 | `--good`, `--cold` (`--bad`) | `#7FE0B0`, `#74D4E6` | verified; a game that pulls away (negative contribution) |
 
 Two accents with fixed jobs: crimson is "the pick and what to do next", violet is "the graph".
+
+### Themes (ADR-0024)
+
+Night (above) and Matinee, the light theme. Settings offers System (the default, following the
+device), Light and Dark; the choice is remembered and set before the first paint. Components use
+the role tokens (`--bg`, `--surface`, `--raised`, `--line`, `--line-strong`, `--text`, `--muted`,
+`--link`, `--crimson-text`, `--quantum-text`, `--field`, `--track`, `--offset`, `--panel-shadow`,
+`--pop-shadow`), never raw night colours for text or fills. Anything printed on the sky keeps the
+night roles (`.night`) in either theme.
+
+| Role in Matinee | Hex | Contrast |
+| --- | --- | --- |
+| `--bg` (paper) | `#F3EBE2` | |
+| `--surface` (panels) | `#FFFCF8` | |
+| `--raised` | `#F4E6EC` | |
+| `--line` / `--line-strong` | `#DECDD6` / `#8C7785` | line-strong 4.0:1 on panels (field edges) |
+| `--text` | `#1A0E18` | 18.3:1 on panels, 15.9:1 on paper |
+| `--muted` | `#5E4A58` | 7.9:1 on panels, 6.9:1 on paper |
+| `--crimson-text` | `#B0102E` | 6.9:1 on panels, 6.0:1 on paper |
+| `--quantum-text`, `--link` | `#4A2BB8` | 8.8:1 on panels, 7.6:1 on paper |
+| `--good`, `--cold` | `#1E6E45`, `#16697A` | ≥ 5.2:1 |
+
+Crimson stays the fill of the pick and the primary action (bone on crimson 4.7:1). By day the sky is
+a night window: the canvas and its markers are clipped to the band's rounded rectangle (18 px; 24 px
+on the title screen), framed by a 1 px line and a soft shadow, and a view with no band has no sky.
 Contrast (WCAG 2.1, computed): Bone ≥ 15.3:1, Ash ≥ 7.9:1, Crimson text ≥ 5.8:1, Quantum text
 ≥ 8.0:1, Rose ≥ 8.1:1 on every dark surface; ink on bone 16.5:1, muted ink on bone 7.1:1, crimson on
 bone 4.7:1, club on bone 7.9:1; bone on the crimson button 4.7:1.
@@ -119,23 +145,31 @@ a crimson ribbon with forked ends sits beneath it: "Find your next game. Know wh
 ## Layout
 
 - **Title screen:** a centred poster on the stage: wordmark and ribbon, one paragraph, the ticket
-  search, and four starter hands fanned like cards. A spotlight falls from the top of the sky; a pool
-  of dark sits behind the words so no star is ever under text. On phones the hands sit in a 2 × 2 grid.
-- **Discover with results:** Your sky and Your hand on the left (340 px), the sky in the centre, the
-  pick card on the right (430 px). Below 1180 px the pick moves under the sky; on phones everything
-  stacks under a 46vh sky.
+  (the one box), a line on how to use it, and four starter hands fanned like cards, each with its
+  three games' art fanned at the top. A spotlight falls from the top of the sky; a pool of dark sits
+  behind the words so no star is ever under text. On phones the hands sit in a 2 × 2 grid. By day
+  the poster sits in a rounded night window on the paper.
+- **Discover, wide** (at least 1,100 px wide and 601 px tall): the box, the primary action and the
+  filter chips across the top; tabs for Your hand and Your sky in the left column (400 px); the sky in
+  the centre; the pick on the right (440 px).
+- **Discover, stacked** (phones, tablets, phones held sideways): the box and the primary action
+  (hidden while the picks are up to date); tabs for Your hand, Star map and Your sky, sticky at the
+  top; a band of sky (30% of the screen, at least 210 px; Star map makes it 62%); then the tab's
+  content. A tap on a card opens the pick in a sheet that stops below the band.
 
 ## Components
 
 | Component | Notes |
 | --- | --- |
-| Search | Combobox; the ticket on the title screen, a bone field in Your sky; adds a twinkle and a rose ring on the star |
-| Your sky | Your games with hours (the weight), remove, "Find my next game" |
-| Describe | "like Portal 2, co-op, under $20": titles join your sky, tags, price and years become filters (violet ticket chips you can remove), unknown words are said back; on the title screen it deals at once |
-| Your hand | Ranked list of ten mini cards (rank and suit on bone), title, closeness star and tier, "picked for variety"; rows are dealt in as each card lands; a suit key beneath |
-| Pick card | Bone card face: indices, Steam art (fallback plate), stamped tier, title, studio, year, price; then View on Steam; closeness scale; which suit and how much it carried; Because you love (exact shares, crimson co-play and violet graph parts); Players who also played X say (balloons); Other players say; Both communities talk about; What would change it; How it connects to your games |
-| Settings | Star colours, sound and volume, impact effects |
-| Inspect card | Click any star: a small bone card with title, studio, price, tags, Add to your sky; beside its star, flipped to the other side near an edge, never off the screen |
+| The box | One combobox to add a game or ask (ADR-0024): typing lists matching games with their art (arrow keys or a tap add one); Enter or Ask reads the text: titles join your sky, tags, price and years become filters (violet ticket chips you can remove), and the rest is asked (ADR-0023). The ticket on the title screen, where a description with a title deals at once; a bone field above Discover |
+| Your sky | Your games with their art and hours (the weight), remove |
+| Your hand | Ten art cards: the Steam art with a mini card (rank and suit on bone) on its corner, the title in Names type, the closeness star and tier, "picked for variety", and one reason ("Because you love Rust and Arma 3": the game that carried most, and the next if the first carried under 75%); dealt in as each card lands; a suit key beneath |
+| Tabs | Your hand, Star map (stacked only), Your sky; poster capitals with a crimson underline, counts as badges; arrow keys move between them |
+| Pick sheet | Stacked layouts: from the bottom edge to just below the band (at least 200 px, at most 74% of the screen), a grab handle, open fully, close; not modal; closed by its button, Esc, Back or a drag down; focus returns to the card |
+| Game art | Steam's header image (460 × 215): the catalogue's address, then Steam's usual one, then a plate with the title on a small night sky |
+| Pick card | Previous and next with "Pick N of 10"; a bone card face: indices, Steam art (fallback plate), stamped tier, title, studio, year, price; then View on Steam; closeness scale; which suit and how much it carried; Because you love (exact shares, crimson co-play and violet graph parts); Players who also played X say (balloons); Other players say; Both communities talk about; What would change it; How it connects to your games |
+| Settings | Theme (System, Light, Dark), star colours, sound and volume, impact effects |
+| Inspect card | Click any star: a small bone card with its art, title, studio, price, tags, Add to your sky; beside its star, flipped to the other side near an edge, never off the screen |
 | Sky controls | Zoom in, zoom out and recentre, 40 px squares in the top right of the sky's band (keys +, − and 0); hidden while cards are dealt |
 
 ### The sky's camera
@@ -177,7 +211,9 @@ click or key; mute and volume are remembered.
 - Focus ring 2 px crimson text colour, offset 2 px (crimson on bone).
 - Colour never carries meaning alone: tiers and suits are named, negative contributions have a minus sign.
 - The deal can be skipped with Esc, Space, Enter, a click or the Skip button.
-- Target: axe 0 violations on every view and the settings dialog (NFR-09).
+- Target: axe 0 violations on every view, the settings dialog and the open pick sheet, in both
+  themes (NFR-09, FR-22).
+- The tabs are a tablist with arrow keys; the sheet is a labelled, non-modal dialog that returns focus.
 
 ## Logo
 

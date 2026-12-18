@@ -2,6 +2,7 @@
   import { int, price, studio } from '../format';
   import * as sfx from '../sfx';
   import { app } from '../state.svelte';
+  import GameArt from './GameArt.svelte';
 
   const g = $derived(app.inspect !== null ? app.slice?.games[app.inspect] : null);
   const owned = $derived(app.inspect !== null && app.history.some((h) => h.index === app.inspect));
@@ -13,6 +14,7 @@
       <button class="close" aria-label="Close" onclick={() => (app.inspect = null)}>
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4 L12 12 M12 4 L4 12" /></svg>
       </button>
+      <span class="pic" aria-hidden="true"><GameArt game={g} eager /></span>
       <p class="title display">{g.title}</p>
       {#if g.developer}<p class="dev">{studio(g.developer)}{g.year ? `, ${g.year}` : ''}</p>{/if}
       {#if g.isNew}
@@ -55,9 +57,13 @@
     border-radius: 10px;
     box-shadow:
       6px 6px 0 var(--crimson),
-      0 24px 40px -16px rgb(0 0 0 / 0.9);
+      var(--pop-shadow);
     animation: turn 360ms var(--ease-pop);
     transform-origin: 0 100%;
+  }
+  .pic {
+    margin: 0 34px 4px 0;
+    border: 1px solid var(--on-bone);
   }
   .card::before {
     content: '';

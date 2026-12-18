@@ -15,11 +15,22 @@ async function axe(page: Page): Promise<void> {
 
 const picks = (page: Page) => page.getByRole('region', { name: 'Your picks' }).getByRole('button');
 
+/** The chosen pick's detail: beside the sky on a wide screen; on a phone, its sheet (ADR-0024). */
+async function detail(page: Page): Promise<void> {
+  await expect(picks(page).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('button', { name: 'Skip' })).toBeHidden({ timeout: 15_000 });
+  if (!(await page.locator('#pick-detail').count())) {
+    await page.getByRole('region', { name: 'Your picks' }).locator('button[aria-pressed="true"]').click();
+  }
+  await expect(page.locator('#pick-detail')).toBeVisible();
+}
+
+const omni = (page: Page) => page.getByRole('combobox', { name: 'Add a game or ask in your own words' });
+
 test('search, add three games and watch ten explained picks fall', async ({ page }) => {
   await ready(page);
   for (const title of ['Portal 2', 'Half-Life 2', 'Undertale']) {
-    const search = page.getByRole('combobox', { name: 'Add a game you like' });
-    await search.fill(title);
+    await omni(page).fill(title);
     await expect(page.getByRole('option').first()).toBeVisible();
     await page.getByRole('option', { name: new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) }).first().click();
   }
@@ -30,6 +41,7 @@ test('search, add three games and watch ten explained picks fall', async ({ page
   await expect(picks(page).first()).toHaveAccessibleName(/^Ace of (hearts|clubs):/);
   await expect(picks(page).nth(9)).toHaveAccessibleName(/^10 of (hearts|clubs):/);
   await expect(page.getByText('Hearts: mostly players in common')).toBeVisible();
+  await detail(page);
   await expect(page.getByText(/carried this pick, \d+% of the score/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Because you love' })).toBeVisible();
   await expect(page.getByText(/these shares are exact/i)).toBeVisible();
@@ -47,6 +59,7 @@ test('the deal can be skipped', async ({ page }) => {
   await page.getByRole('button', { name: /Survival crews/ }).click();
   await page.getByRole('button', { name: 'Skip' }).click();
   await expect(picks(page)).toHaveCount(10);
+  await detail(page);
   await expect(page.getByRole('heading', { name: 'Because you love' })).toBeVisible();
 });
 
@@ -55,24 +68,26 @@ test('a preset sky flags picks kept for variety and shows what players say', asy
   await page.getByRole('button', { name: /Roguelike runs/ }).click();
   await expect(picks(page)).toHaveCount(10, { timeout: 15_000 });
   await expect(page.getByText(/picked for variety/).first()).toBeVisible();
+  await detail(page);
   await expect(page.getByRole('heading', { name: /^(Players who also played .+ say|What players say)$/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: /^(Both communities talk about|Players talk about)$/ })).toBeVisible();
 });
 
 test('a description deals a hand that keeps every filter (FR-18, FR-23)', async ({ page }) => {
   await ready(page);
-  await page.getByLabel('Or ask in your own words').fill('like Portal 2, co-op, under $15, blorp');
+  await omni(page).fill('like Portal 2, co-op, under $15, blorp');
   await page.getByRole('button', { name: 'Ask', exact: true }).click();
   await expect(picks(page).first()).toBeVisible({ timeout: 15_000 });
   // The words that are no title, tag, price or year are asked; nothing matches "blorp".
   await expect(page.getByText(/Nothing matched “blorp”/)).toBeVisible({ timeout: 15_000 });
   const chips = page.getByRole('list', { name: 'Filters' }).getByRole('button');
   await expect(chips).toHaveCount(2);
+  await detail(page);
   await expect(page.getByRole('heading', { name: 'Because you love' })).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('.facts span').last()).toHaveText(/^(Free|\$([0-9]|1[0-4])\.\d\d|\$15\.00)$/);
 
   // A filter no game can pass: the hand is empty and says why.
-  await page.getByLabel('Ask or describe').fill('free, before 1999');
+  await omni(page).fill('free, before 1999');
   await page.getByRole('button', { name: 'Ask', exact: true }).click();
   await page.getByRole('button', { name: /Update my picks/ }).click();
   await expect(page.getByText(/No game among the [\d,]+ passes every filter/)).toBeVisible({ timeout: 15_000 });
@@ -206,6 +221,7 @@ test('no WCAG 2.1 AA violations on any view', async ({ page }) => {
   await axe(page);
   await page.getByRole('button', { name: /Puzzles and stories/ }).click();
   await expect(picks(page)).toHaveCount(10, { timeout: 15_000 });
+  await detail(page);
   await expect(page.getByRole('heading', { name: 'Because you love' })).toBeVisible();
   await axe(page);
   await page.getByRole('link', { name: 'Under the hood' }).click();
@@ -223,13 +239,14 @@ test.describe('reduced motion', () => {
     await page.getByRole('button', { name: /Survival crews/ }).click();
     await expect(picks(page)).toHaveCount(10);
     await expect(page.getByRole('button', { name: 'Skip' })).toBeHidden();
+    await detail(page);
     await expect(page.getByRole('heading', { name: 'Because you love' })).toBeVisible();
   });
 });
 
 test('the ask box answers in your own words, each answer grounded (ADR-0023)', async ({ page }) => {
   await ready(page);
-  await page.getByLabel('Or ask in your own words').fill('cozy farming with friends');
+  await omni(page).fill('cozy farming with friends');
   await page.getByRole('button', { name: 'Ask', exact: true }).click();
   const answers = page.getByRole('region', { name: /^Answers for / });
   await expect(answers).toBeVisible({ timeout: 20_000 });
@@ -250,6 +267,7 @@ test('the ask box answers in your own words, each answer grounded (ADR-0023)', a
   // Adding an answer puts it in your sky; the answers stay to keep choosing from.
   const first = (await items.first().getByRole('button').first().textContent())!.trim();
   await items.first().getByRole('button', { name: `Add ${first} to your sky` }).click();
-  await expect(page.getByRole('list', { name: 'Your games and hours played' }).getByText(first, { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: /^Answers for / })).toBeVisible();
+  await page.getByRole('tab', { name: /^Your sky/ }).click();
+  await expect(page.getByRole('list', { name: 'Your games and hours played' }).getByText(first, { exact: true })).toBeVisible();
 });

@@ -1,12 +1,16 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { PIPS } from '../cards';
-  import Describe from '../components/Describe.svelte';
-  import GameSearch from '../components/GameSearch.svelte';
-  import Wordmark from '../components/Wordmark.svelte';
+  import AskResults from '../components/AskResults.svelte';
+  import FilterChips from '../components/FilterChips.svelte';
+  import GameArt from '../components/GameArt.svelte';
+  import HandList from '../components/HandList.svelte';
+  import OmniBox from '../components/OmniBox.svelte';
   import PickDetail from '../components/PickDetail.svelte';
+  import PickSheet from '../components/PickSheet.svelte';
   import SkyControls from '../components/SkyControls.svelte';
   import SkyTray from '../components/SkyTray.svelte';
-  import StarList from '../components/StarList.svelte';
+  import Wordmark from '../components/Wordmark.svelte';
   import * as sfx from '../sfx';
   import { closeness as closenessOf } from '../sky';
   import { app, type SceneLine } from '../state.svelte';
@@ -33,6 +37,63 @@
   function usePreset(items: { index: number; hours: number }[]): void {
     sfx.unlock();
     app.history = items.map((x) => ({ ...x }));
+    void app.find();
+  }
+
+  // Stacked layouts (ADR-0024): tabs under a band of sky, and the pick in a sheet.
+  type Tab = 'hand' | 'map' | 'sky';
+  let tab = $state<Tab>('sky');
+  let sheet = $state(false);
+  const tabs = $derived<[Tab, string, string][]>(
+    app.wide
+      ? [
+          ['hand', 'Your hand', result ? `${result.picks.length}` : ''],
+          ['sky', 'Your sky', `${app.history.length}`],
+        ]
+      : [
+          ['hand', 'Your hand', result ? `${result.picks.length}` : ''],
+          ['map', 'Star map', ''],
+          ['sky', 'Your sky', `${app.history.length}`],
+        ],
+  );
+  const shown = $derived<Tab>(app.wide && tab === 'map' ? 'hand' : tab);
+  const findLabel = $derived(
+    app.running ? 'Shuffling the deck' : app.result && !app.stale ? 'Your picks are up to date' : app.result ? 'Update my picks' : 'Find my next game',
+  );
+  const canFind = $derived(!app.running && !!app.ready && app.history.length > 0 && (!app.result || app.stale));
+
+  // New picks, or an answer to a question, are shown in Your hand (unless the map is open).
+  $effect(() => {
+    const news = [app.result, app.asked, app.asking];
+    if (news.some(Boolean)) untrack(() => tab !== 'map' && (tab = 'hand'));
+  });
+  // The pick's sheet closes when a new hand is dealt or the layout goes side by side.
+  $effect(() => {
+    void app.result;
+    void app.wide;
+    untrack(() => (sheet = false));
+  });
+
+  function choose(next: Tab): void {
+    if (next === tab) return;
+    tab = next;
+    sfx.select();
+    // The band changed shape: frame what matters again once it has.
+    requestAnimationFrame(() => (app.skyCommand = { kind: 'fit', seq: (app.skyCommand?.seq ?? 0) + 1 }));
+  }
+
+  function onTabKey(e: KeyboardEvent): void {
+    const ids = tabs.map(([t]) => t);
+    const k = ids.indexOf(shown);
+    const next = e.key === 'ArrowRight' ? ids[(k + 1) % ids.length] : e.key === 'ArrowLeft' ? ids[(k - 1 + ids.length) % ids.length] : null;
+    if (!next) return;
+    e.preventDefault();
+    choose(next);
+    document.getElementById(`tab-${next}`)?.focus();
+  }
+
+  function find(): void {
+    sfx.unlock();
     void app.find();
   }
 
@@ -93,7 +154,7 @@
 {#if !app.history.length}
   <div class="title">
     <div class="sky" data-stage></div>
-    <div class="hero">
+    <div class="hero night">
       <h1 class="lockup">
         <span class="halo" aria-hidden="true"></span>
         <Wordmark size="var(--lockup)" ribbon="Find your next game. Know why." />
@@ -104,15 +165,22 @@
           : `Steam's ${games.length ? `${games.length.toLocaleString('en-US')} ` : ''}most-played games,`} and every
         one shows its hand: the exact reasons, and what players say.
       </p>
-      <GameSearch size="hero" />
-      <Describe size="hero" deal />
+      <div class="entry">
+        <OmniBox size="hero" deal />
+        <p class="how">Pick a game from the list to add it, or say what you want and press Ask: <q>cozy farming with friends, under $20</q>.</p>
+        <AskResults bounded />
+      </div>
       <div class="presets">
         <p id="start-from">Or start from someone else's hand</p>
         <ul class="fan" aria-labelledby="start-from">
           {#each presets as p, k (p.name)}
             <li style:--k={k - (presets.length - 1) / 2}>
               <button class="preset on-bone" disabled={!app.ready} onclick={() => usePreset(p.items)}>
-                <svg class="corner tl" viewBox="0 0 24 24" aria-hidden="true"><path d={PIPS.star} /></svg>
+                <span class="thumbs" aria-hidden="true">
+                  {#each p.items as x, j (x.index)}
+                    <span class="thumb" style:--j={j - (p.items.length - 1) / 2}><GameArt game={games[x.index]} eager /></span>
+                  {/each}
+                </span>
                 <span class="pname display">{p.name}</span>
                 <span class="rule" aria-hidden="true"></span>
                 <span class="ptitles">{p.items.map((x) => games[x.index].title).join(', ')}</span>
@@ -125,20 +193,62 @@
     </div>
   </div>
 {:else}
-  <div class="discover" class:has-detail={!!result}>
-    <div class="left">
-      <SkyTray />
-      <StarList {closeness} />
+  <div class="discover" class:wide={app.wide} class:has-detail={!!result && app.wide} class:map={shown === 'map'}>
+    <div class="command">
+      <div class="omni-wrap"><OmniBox /></div>
+      <button class="btn primary find" class:quiet={!canFind && !!app.result} disabled={!canFind} onclick={find}>{findLabel}</button>
+      <div class="chips"><FilterChips /></div>
     </div>
-    <div class="stage" data-stage>
+
+    <div class="tabs" role="tablist" aria-label="Discover" tabindex="-1">
+      {#each tabs as [id, label, badge] (id)}
+        <button
+          id={`tab-${id}`}
+          role="tab"
+          aria-selected={shown === id}
+          aria-controls={`panel-${id}`}
+          tabindex={shown === id ? 0 : -1}
+          onclick={() => choose(id)}
+          onkeydown={onTabKey}
+        >
+          {label}{#if badge}<span class="badge">{badge}</span>{/if}
+        </button>
+      {/each}
+    </div>
+
+    <div class="stage night" class:big={shown === 'map'} data-stage>
       <SkyControls />
-      {#if !result && !app.running}
+      {#if !result && !app.running && shown !== 'map'}
         <p class="hint">
           {app.history.length === 1 ? 'One star in your sky. Add two or three more for a sharper hand, or find your next game now.' : 'Your cast is ready. Press Find my next game and ten cards are dealt.'}
         </p>
       {/if}
     </div>
-    {#if result}
+
+    <div class="left">
+      {#if shown === 'hand'}
+        <div class="panel-body" id="panel-hand" role="tabpanel" aria-labelledby="tab-hand">
+          <AskResults />
+          {#if result}
+            <HandList {closeness} onopen={() => (sheet = !app.wide && landedAll)} />
+          {:else if !app.asked && !app.asking}
+            <div class="empty">
+              <p>No hand yet. {app.running ? 'Shuffling the deck…' : 'Press Find my next game and ten cards are dealt into the sky.'}</p>
+            </div>
+          {/if}
+        </div>
+      {:else if shown === 'map'}
+        <div class="panel-body" id="panel-map" role="tabpanel" aria-labelledby="tab-map">
+          <p class="map-note">Drag to look around, pinch or use + and − to zoom. Tap a star to see the game.</p>
+        </div>
+      {:else}
+        <div class="panel-body" id="panel-sky" role="tabpanel" aria-labelledby="tab-sky">
+          <SkyTray />
+        </div>
+      {/if}
+    </div>
+
+    {#if result && app.wide}
       <div class="right">
         {#if landedAll}
           <PickDetail {closeness} />
@@ -146,9 +256,15 @@
       </div>
     {/if}
   </div>
+  {#if sheet && result && landedAll && !app.wide}
+    <PickSheet onclose={() => (sheet = false)}>
+      <PickDetail {closeness} />
+    </PickSheet>
+  {/if}
 {/if}
 
 <style>
+  /* ---------- The title screen: a poster on the stage ---------- */
   .title {
     position: relative;
     z-index: 2;
@@ -160,21 +276,17 @@
     text-align: center;
     pointer-events: none;
   }
+  /* A pool of dark behind the words, so stars never sit under text (and the words are read against
+     the night, not the paper around the window). */
   .sky {
     position: absolute;
     inset: 0;
+    overflow: hidden;
+    background: radial-gradient(min(1120px, 130vw) 780px at 50% 47%, rgb(11 7 16 / 0.86), rgb(11 7 16 / 0.55) 31%, transparent 50%);
   }
-  /* A pool of dark behind the words, so stars never sit under text. */
-  .title::before {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 47%;
-    width: min(1120px, 130vw);
-    height: 780px;
-    transform: translate(-50%, -50%);
-    background: radial-gradient(closest-side, rgb(11 7 16 / 0.86), rgb(11 7 16 / 0.55) 62%, transparent);
-    pointer-events: none;
+  :global([data-theme='light']) .sky {
+    inset: 0 var(--space-3) var(--space-3);
+    border-radius: 24px;
   }
   .hero {
     position: relative;
@@ -183,6 +295,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
+    color: var(--text);
     animation: curtain 900ms var(--ease-out);
   }
   @keyframes curtain {
@@ -196,7 +309,7 @@
     }
   }
   .lockup {
-    --lockup: clamp(60px, 9vw, 132px);
+    --lockup: clamp(60px, 9vw, 120px);
     position: relative;
     max-width: 100%;
   }
@@ -225,9 +338,21 @@
     color: var(--text);
     font-weight: 600;
   }
-  .hero :global(.search.hero) {
-    width: min(620px, 100%);
+  .entry {
+    width: min(640px, 100%);
     margin-top: var(--space-6);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .how {
+    margin: 4px 0 0;
+    font-size: var(--text-sm);
+    color: var(--muted);
+    text-align: left;
+  }
+  .how q {
+    color: var(--text);
   }
   .presets {
     width: 100%;
@@ -254,13 +379,13 @@
   }
   .preset {
     position: relative;
-    width: 168px;
-    height: 214px;
+    width: 176px;
+    height: 228px;
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    gap: 9px;
-    padding: 30px 22px 26px;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 16px 16px 22px;
     border: 0;
     border-radius: 10px;
     text-align: center;
@@ -292,25 +417,38 @@
     cursor: progress;
     filter: saturate(0.6) brightness(0.85);
   }
+  /* The hand's three games, fanned like cards at the top of the card. */
+  .thumbs {
+    position: relative;
+    height: 62px;
+    margin: 2px 0 6px;
+  }
+  .thumb {
+    position: absolute;
+    left: 50%;
+    top: 6px;
+    width: 84px;
+    margin-left: -42px;
+    transform: translateX(calc(var(--j) * 36px)) rotate(calc(var(--j) * 7deg)) translateY(calc(var(--j) * var(--j) * 4px));
+    box-shadow: 0 6px 12px -6px rgb(26 14 24 / 0.7);
+    border: 2px solid var(--bone);
+  }
   .corner {
     position: absolute;
     width: 12px;
     height: 12px;
     fill: var(--crimson);
   }
-  .tl {
-    left: 14px;
-    top: 14px;
-  }
   .br {
     right: 14px;
     bottom: 14px;
   }
   .pname {
-    font-size: 22px;
+    font-size: 21px;
     line-height: 1.1;
   }
   .rule {
+    flex: none;
     width: 34px;
     height: 2px;
     margin: 0 auto;
@@ -322,50 +460,108 @@
     color: var(--on-bone-muted);
   }
 
+  /* ---------- Discover: stacked (phones, tablets) ---------- */
   .discover {
     position: relative;
     z-index: 2;
-    display: grid;
-    grid-template-columns: 340px minmax(0, 1fr);
-    grid-template-areas: 'left stage';
-    gap: var(--space-5);
-    height: calc(100dvh - 68px);
-    padding: 0 var(--space-5) var(--space-5);
-    pointer-events: none;
-  }
-  .discover.has-detail {
-    grid-template-columns: 340px minmax(0, 1fr) 430px;
-    grid-template-areas: 'left stage right';
-  }
-  .left,
-  .right {
-    pointer-events: auto;
-    min-height: 0;
-  }
-  .left {
-    grid-area: left;
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    overflow-y: auto;
-    scrollbar-width: thin;
-    scrollbar-color: var(--line) transparent;
-    padding-bottom: var(--space-2);
+    padding: 0 var(--space-3) var(--space-6);
+    pointer-events: none;
   }
+  .command,
+  .tabs,
+  .left,
   .right {
-    grid-area: right;
+    pointer-events: auto;
+  }
+  .command {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .chips:empty {
+    display: none;
+  }
+  .find {
+    padding: 13px 18px 11px;
+    font-size: 16px;
+  }
+  /* Up to date: nothing to do, so the button steps back (and leaves a phone's screen). */
+  .find.quiet {
+    display: none;
+  }
+  .tabs {
+    position: sticky;
+    top: 0;
+    z-index: 6;
     display: flex;
-    flex-direction: column;
+    gap: 2px;
+    margin: 0 calc(-1 * var(--space-3));
+    padding: 0 var(--space-3);
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+  }
+  [role='tab'] {
+    flex: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 46px;
+    padding: 10px 8px 8px;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font-family: var(--font-poster);
+    font-size: 15px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    position: relative;
+  }
+  [role='tab']:hover {
+    color: var(--text);
+  }
+  [role='tab'][aria-selected='true'] {
+    color: var(--text);
+  }
+  [role='tab'][aria-selected='true']::after {
+    content: '';
+    position: absolute;
+    left: 14%;
+    right: 14%;
+    bottom: -1px;
+    height: 4px;
+    background: var(--crimson);
+    transform: skewX(-24deg);
+  }
+  .badge {
+    min-width: 20px;
+    padding: 2px 6px 0;
+    border-radius: 10px;
+    background: var(--raised);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0;
   }
   .stage {
-    grid-area: stage;
     position: relative;
+    height: max(30vh, 210px);
+    margin-right: var(--sheet-side, 0px);
     display: flex;
     align-items: flex-end;
     justify-content: center;
+    transition: height var(--dur-mid) var(--ease-out);
+  }
+  .stage.big {
+    height: max(62dvh, 300px);
   }
   .hint {
-    margin: 0 0 var(--space-4);
+    margin: 0 var(--space-3) var(--space-3);
     max-width: 46ch;
     text-align: center;
     padding: 10px 20px 8px;
@@ -376,46 +572,107 @@
     font-size: var(--text-sm);
     animation: rise var(--dur-mid) var(--ease-out);
   }
-  @media (max-width: 1180px) {
-    .discover.has-detail {
-      grid-template-columns: 320px minmax(0, 1fr);
-      grid-template-areas:
-        'left stage'
-        'right right';
-      grid-template-rows: calc(100dvh - 96px) auto;
-      height: auto;
-    }
-    .right {
-      max-width: 720px;
-    }
+  .left {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
   }
+  .panel-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .empty {
+    padding: var(--space-4);
+    border: 1px dashed var(--line-strong);
+    color: var(--muted);
+    text-align: center;
+  }
+  .empty p,
+  .map-note {
+    margin: 0;
+  }
+  .map-note {
+    font-size: var(--text-sm);
+    color: var(--muted);
+    text-align: center;
+  }
+
+  /* ---------- Discover: side by side (wide screens) ---------- */
+  .discover.wide {
+    display: grid;
+    grid-template-columns: 400px minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      'command command'
+      'tabs stage'
+      'left stage';
+    gap: var(--space-3) var(--space-5);
+    height: calc(100dvh - 68px);
+    padding: 0 var(--space-5) var(--space-5);
+  }
+  .discover.wide.has-detail {
+    grid-template-columns: 400px minmax(0, 1fr) 440px;
+    grid-template-areas:
+      'command command command'
+      'tabs stage right'
+      'left stage right';
+  }
+  .wide .command {
+    grid-area: command;
+    grid-template-columns: minmax(0, 640px) auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-5);
+  }
+  .wide .command .omni-wrap :global(.note) {
+    position: absolute;
+    top: calc(100% + 4px);
+  }
+  .wide .find.quiet {
+    display: inline-flex;
+  }
+  .wide .tabs {
+    grid-area: tabs;
+    position: static;
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+  .wide .stage {
+    grid-area: stage;
+    height: auto;
+  }
+  .wide .left {
+    grid-area: left;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+    padding: 2px 8px var(--space-2) 2px;
+  }
+  .wide .right {
+    grid-area: right;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
   @media (max-width: 900px) {
     .lockup {
-      --lockup: clamp(48px, 15vw, 96px);
-    }
-  }
-  /* One column on phones, and on any screen too short for side-by-side panels (a phone held
-     sideways is about 400 px tall: the side-by-side layout left a 316 px column scrolling inside a
-     page the sky would not let scroll). */
-  @media (max-width: 760px), (max-width: 1180px) and (max-height: 600px) {
-    .discover,
-    .discover.has-detail {
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-areas: 'stage' 'left' 'right';
-      grid-template-rows: max(46vh, 200px) auto auto;
-      height: auto;
-      padding: 0 var(--space-3) var(--space-4);
-    }
-    .left {
-      overflow: visible;
+      --lockup: clamp(46px, 13vw, 88px);
     }
   }
   @media (max-width: 760px) {
     .title {
       padding: var(--space-3) var(--space-4) var(--space-6);
+      align-content: start;
     }
     .lead {
+      margin-top: var(--space-4);
       font-size: var(--text-md);
+    }
+    .entry {
+      margin-top: var(--space-5);
     }
     .fan {
       display: grid;
@@ -427,9 +684,17 @@
     }
     .preset {
       width: 100%;
-      height: 176px;
-      padding: 26px 16px 22px;
+      height: 196px;
+      padding: 12px 12px 18px;
       transform: rotate(calc(var(--k) * 1.6deg));
+    }
+    .thumb {
+      width: 68px;
+      margin-left: -34px;
+      transform: translateX(calc(var(--j) * 30px)) rotate(calc(var(--j) * 7deg)) translateY(calc(var(--j) * var(--j) * 4px));
+    }
+    .pname {
+      font-size: 19px;
     }
   }
 </style>

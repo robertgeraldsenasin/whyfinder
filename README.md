@@ -20,6 +20,9 @@ way.
 > ([ADR-0022](docs/decisions/ADR-0022-served-catalogue.md)). Ask in your own words ("cozy farming with
 > friends, under $20") and every answer says what it matched
 > ([ADR-0023](docs/decisions/ADR-0023-ask-box.md)); *Under the hood* replays the engine on your picks.
+> On a phone, your hand is a list of art cards under a band of sky, and a pick opens in a sheet that
+> keeps its reasons in view; light and dark follow your device
+> ([ADR-0024](docs/decisions/ADR-0024-sky-and-hand.md)).
 >
 <p align="center">
   <img src="docs/design/demo.gif" width="860" alt="A recording of the demo: typing 'like Portal 2, co-op, under $20', ten picks dealt as cards into the sky, then the second pick, Team Fortress 2, opened with its exact shares and the games behind it">

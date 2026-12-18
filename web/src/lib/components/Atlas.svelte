@@ -209,8 +209,32 @@
   function measureStage(): void {
     const el = document.querySelector<HTMLElement>('[data-stage]');
     const r = el?.getBoundingClientRect();
-    stage = r && r.width > 40 && r.height > 40 ? { x: r.left, y: r.top, w: r.width, h: r.height } : { x: 0, y: 0, w: width, h: height };
+    const found = !!r && r.width > 40 && r.height > 40;
+    stage = found ? { x: r.left, y: r.top, w: r.width, h: r.height } : { x: 0, y: 0, w: width, h: height };
     headerBottom = Math.max(0, document.querySelector('header')?.getBoundingClientRect().bottom ?? 0);
+    frameWindow(found ? el : null);
+  }
+
+  /** By day the sky shows only through its band, a rounded night window on the paper (ADR-0024):
+   * the canvas and the pick markers are clipped to it, so neither a star nor a tap lands outside.
+   * With no band on the page (Architecture), there is no sky. At night the sky fills the window. */
+  function frameWindow(el: HTMLElement | null): void {
+    if (!canvas) return;
+    const light = document.documentElement.dataset.theme === 'light';
+    const radius = el ? parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0 : 0;
+    // Each layer is clipped in its own box: the canvas may be sized to a window a phone has since
+    // narrowed, while the markers' layer is always the viewport.
+    for (const layer of [canvas, markers]) {
+      let clip = '';
+      if (light && !el) clip = 'inset(0 0 100% 0)';
+      else if (light) {
+        const top = Math.max(stage.y, headerBottom);
+        const right = Math.max(0, layer.clientWidth - stage.x - stage.w);
+        const bottom = Math.max(0, layer.clientHeight - stage.y - stage.h);
+        clip = `inset(${top}px ${right}px ${bottom}px ${Math.max(0, stage.x)}px round ${radius}px)`;
+      }
+      if (layer.style.clipPath !== clip) layer.style.clipPath = clip;
+    }
   }
   const scale = () => cam.zoom * Math.min(stage.w, stage.h) * 0.94;
   const toScreen = (x: number, y: number): [number, number] => [
@@ -1594,6 +1618,19 @@
       phases = new Float32Array(games.length).map((_, i) => ((i * 2654435761) % 1000) / 159.15);
     }
     wake();
+  });
+
+  // A new theme, view or band: frame the window again once the page has its new shape.
+  $effect(() => {
+    void settings.resolved;
+    void app.view;
+    void app.history.length;
+    void app.wide;
+    if (!canvas) return;
+    requestAnimationFrame(() => {
+      measureStage();
+      wake();
+    });
   });
 
   onMount(() => {

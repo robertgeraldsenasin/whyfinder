@@ -34,6 +34,7 @@ from __future__ import annotations
 import itertools
 import json
 import math
+import re
 import struct
 import time
 from collections.abc import Sequence
@@ -362,6 +363,28 @@ def build_catalogue(
     )
 
 
+#: Steam's usual address for a game's header image; the browser builds it from the game's ID.
+_USUAL_ART = re.compile(
+    r"^https://[a-z.]+\.steamstatic\.com/(?:store_item_assets/)?steam/apps/(\d+)/header\.jpg$"
+)
+_STEAM_ART = re.compile(r"^https://([a-z.]+\.steamstatic\.com)/(\S+)$")
+
+
+def steam_art(game: int, url: object) -> str | None:
+    """Where a game's header image is, when the usual address will not find it (ADR-0024): newer
+    games keep theirs under a hashed path. None for the usual address, an image off Steam's CDN, or
+    none at all; otherwise the address without its scheme and query."""
+    text = _text(url)
+    if not text:
+        return None
+    base = text.split("?", 1)[0]
+    usual = _USUAL_ART.match(base)
+    if usual and int(usual.group(1)) == game:
+        return None
+    steam = _STEAM_ART.match(base)
+    return f"{steam.group(1)}/{steam.group(2)}" if steam else None
+
+
 def _text(value: object) -> str | None:
     if value is None or (isinstance(value, float) and math.isnan(value)) or value is pd.NA:
         return None
@@ -486,6 +509,7 @@ def write_catalogue(
             "x",
             "y",
             "new",
+            "art",
         )
     }
     docs: list[str] = []
@@ -513,6 +537,7 @@ def write_catalogue(
         columns["x"].append(round(float(cat.pos[i, 0]), 5))
         columns["y"].append(round(float(cat.pos[i, 1]), 5))
         columns["new"].append(not bool(cat.played[i]))
+        columns["art"].append(steam_art(int(g), row.get("image")))
         docs.append(_text(row.get("description")) or "")
 
     manifest = {
