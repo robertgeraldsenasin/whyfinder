@@ -178,5 +178,12 @@ def test_clean_interactions_matches_the_plain_pandas_reference(seed: int) -> Non
     pd.testing.assert_frame_equal(
         got.reset_index(drop=True), want.reset_index(drop=True), check_dtype=False
     )
+    # The pipeline reads the reviews Arrow-backed; the result must not depend on it.
+    import pyarrow as pa
+
+    for dtype in (pd.ArrowDtype(pa.string()), pd.StringDtype("pyarrow")):
+        arrow = df.astype({"username": dtype, "date": dtype})
+        via_arrow, _ = clean_interactions(arrow, known, salt="s", clip_quantile=0.9)
+        pd.testing.assert_frame_equal(via_arrow, got)
     assert stats.rows_out == len(want)
     assert stats.dropped_no_user == int(df["username"].isna().sum())

@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import html
 from dataclasses import asdict, dataclass
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -58,6 +59,24 @@ def hash_user(username: str, salt: str) -> str:
     return hashlib.sha256(f"{salt}\x00{username}".encode()).hexdigest()[:16]
 
 
+def _factorize(column: pd.Series, rows: np.ndarray) -> tuple[np.ndarray, list[Any]]:
+    """Codes and distinct values of `column` at `rows` (code −1 for a missing value). An
+    Arrow-backed column is dictionary-encoded in Arrow, so tens of millions of strings never
+    become Python objects; only the distinct values do."""
+    if hasattr(column.array, "__arrow_array__"):
+        import pyarrow as pa
+        import pyarrow.compute as pc
+
+        values = column.array.__arrow_array__()
+        if not isinstance(values, pa.ChunkedArray):
+            values = pa.chunked_array([values])
+        encoded = pc.dictionary_encode(values.take(pa.array(rows))).combine_chunks()
+        codes = pc.fill_null(encoded.indices, -1).to_numpy(zero_copy_only=False)
+        return np.asarray(codes, dtype=np.int64), encoded.dictionary.to_pylist()
+    codes, values = pd.factorize(column.iloc[rows], sort=False)
+    return np.asarray(codes, dtype=np.int64), list(values)
+
+
 def clean_interactions(
     reviews: pd.DataFrame,
     known_games: set[int],
@@ -86,13 +105,13 @@ def clean_interactions(
     keep &= ~unknown
     idx = np.flatnonzero(keep)
 
-    names_codes, names = pd.factorize(reviews["username"].iloc[idx], sort=False)
+    names_codes, names = _factorize(reviews["username"], idx)
     hashed = pd.Series([hash_user(str(name), salt) for name in names], dtype="object")
     user_rank, users_sorted = pd.factorize(hashed, sort=True)
     user = np.asarray(user_rank, dtype="int64")[names_codes]
     game = games_all[idx].astype("int64")
     hours_raw = reviews["hours"].iloc[idx].to_numpy(dtype="float64", na_value=np.nan)
-    date_codes, date_values = pd.factorize(reviews["date"].iloc[idx], sort=False)
+    date_codes, date_values = _factorize(reviews["date"], idx)
     parsed = parse_dates(pd.Series(np.asarray(date_values, dtype="object"), dtype="object"))
     nat = np.datetime64("NaT", "ns")
     date_ns = np.append(parsed.to_numpy(dtype="datetime64[ns]"), nat)[date_codes]
