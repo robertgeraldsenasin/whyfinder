@@ -1,23 +1,27 @@
 """Download the raw files with retries and verify them against recorded SHA-256 checksums (FR-01).
 
-The network is injected (`opener`) and so is sleeping (`sleep`), so tests never touch the network
-and never wait.
+The network is injected (`opener`) and so are sleeping (`sleep`) and the environment the Kaggle
+credentials are read from (`env`), so tests never touch the network, never wait and never need a
+token. Archives (Kaggle) are verified member by member after extraction.
 """
 
 from __future__ import annotations
 
+import base64
 import hashlib
+import os
 import shutil
 import time
 import urllib.request
-from collections.abc import Callable, Iterable
+import zipfile
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
 from whyfinder.data.sources import SOURCES, Source
 
-Opener = Callable[[str, float], BinaryIO]
+Opener = Callable[[str, float, Mapping[str, str]], BinaryIO]
 CHUNK = 1 << 20
 
 
@@ -33,6 +37,10 @@ class DownloadError(RuntimeError):
     """A download failed after every retry."""
 
 
+class CredentialsMissingError(RuntimeError):
+    """A source needs credentials that are not in the environment."""
+
+
 @dataclass(frozen=True)
 class FetchResult:
     """What happened to one file."""
@@ -43,13 +51,54 @@ class FetchResult:
     action: str  # "kept" (already present and verified), "downloaded" or "recorded"
 
 
-def urlopen(url: str, timeout: float) -> BinaryIO:
-    """Open a URL for streaming (the default opener)."""
+def urlopen(url: str, timeout: float, headers: Mapping[str, str] | None = None) -> BinaryIO:
+    """Open a URL for streaming (the default opener).
+
+    Extra headers (credentials) are unredirected: Kaggle answers with a redirect to a storage host,
+    and the token must never follow it there.
+    """
     if not url.startswith("https://"):
         raise ValueError(f"refusing non-HTTPS URL: {url}")
     request = urllib.request.Request(url, headers={"User-Agent": "whyfinder-data-fetch"})  # noqa: S310
+    for key, value in (headers or {}).items():
+        request.add_unredirected_header(key, value)
     response: BinaryIO = urllib.request.urlopen(request, timeout=timeout)  # noqa: S310
     return response
+
+
+def credentials(source: Source, env: Mapping[str, str]) -> dict[str, str]:
+    """The headers a source's download needs: none, or Kaggle's token (a bearer token, or the
+    older username and key as basic auth)."""
+    if source.auth is None:
+        return {}
+    if source.auth != "kaggle":
+        raise ValueError(f"unknown auth {source.auth!r} for {source.name}")
+    token = env.get("KAGGLE_API_TOKEN", "").strip()
+    if token:
+        return {"Authorization": f"Bearer {token}"}
+    user, key = env.get("KAGGLE_USERNAME", "").strip(), env.get("KAGGLE_KEY", "").strip()
+    if user and key:
+        basic = base64.b64encode(f"{user}:{key}".encode()).decode()
+        return {"Authorization": f"Basic {basic}"}
+    raise CredentialsMissingError(
+        f"{source.name} comes from Kaggle: set KAGGLE_API_TOKEN (or KAGGLE_USERNAME and KAGGLE_KEY)"
+    )
+
+
+def extract(archive: Path, members: Iterable[str], dest: Path) -> None:
+    """Copy the named members of a zip archive into `dest`, flat, by their base names (nothing
+    else in the archive is written, so its paths cannot escape `dest`)."""
+    dest.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(archive) as z:
+        names = set(z.namelist())
+        for member in members:
+            if member not in names:
+                raise KeyError(f"{archive.name} has no member {member!r}")
+            target = dest / Path(member).name
+            part = target.with_name(target.name + ".part")
+            with z.open(member) as src, part.open("wb") as out:
+                shutil.copyfileobj(src, out, CHUNK)
+            part.replace(target)
 
 
 def sha256_file(path: Path) -> str:
@@ -93,6 +142,7 @@ def download(
     backoff: float = 2.0,
     timeout: float = 60.0,
     sleep: Callable[[float], None] = time.sleep,
+    headers: Mapping[str, str] | None = None,
 ) -> None:
     """Stream `url` to `dest` through a `.part` file; retry with exponential backoff."""
     if retries < 1:
@@ -102,7 +152,7 @@ def download(
     last_error: Exception | None = None
     for attempt in range(retries):
         try:
-            with opener(url, timeout) as response, part.open("wb") as out:
+            with opener(url, timeout, headers or {}) as response, part.open("wb") as out:
                 shutil.copyfileobj(response, out, CHUNK)
             part.replace(dest)
             return
@@ -122,39 +172,53 @@ def fetch(
     record: bool = False,
     opener: Opener = urlopen,
     sleep: Callable[[float], None] = time.sleep,
+    env: Mapping[str, str] | None = None,
 ) -> list[FetchResult]:
-    """Make sure every named file is in `out_dir` and matches its recorded checksum.
+    """Make sure every named source's files are in `out_dir` and match their recorded checksums.
 
-    A present file that verifies is kept. A missing or corrupt file is downloaded again. With
+    Files that verify are kept. A missing or corrupt file is downloaded again (for an archive, the
+    archive is downloaded and its members extracted; the archive is then deleted). With
     `record=True`, files without a recorded checksum get one; otherwise they are an error, so a
     reproduction can never silently use different bytes.
     """
+    environ = os.environ if env is None else env
     checksums = read_checksums(checksums_path)
     results: list[FetchResult] = []
     for name in names:
         if name not in SOURCES:
             raise KeyError(f"unknown source {name!r}; known: {', '.join(sorted(SOURCES))}")
         source: Source = SOURCES[name]
-        path = out_dir / source.filename
-        expected = checksums.get(source.filename)
-        if expected is None and not record:
+        files = source.paths()
+        unrecorded = [f for f in files if f not in checksums]
+        if unrecorded and not record:
             raise ChecksumMissingError(
-                f"no checksum recorded for {source.filename} in {checksums_path}; "
+                f"no checksum recorded for {', '.join(unrecorded)} in {checksums_path}; "
                 "run with --record once to record it"
             )
-        if path.exists() and expected is not None and sha256_file(path) == expected:
-            results.append(FetchResult(name, path, expected, "kept"))
+        if all(
+            f in checksums and (out_dir / f).exists() and sha256_file(out_dir / f) == checksums[f]
+            for f in files
+        ):
+            results.extend(FetchResult(name, out_dir / f, checksums[f], "kept") for f in files)
             continue
-        download(source.url, path, opener=opener, sleep=sleep)
-        actual = sha256_file(path)
-        if expected is None:
-            checksums[source.filename] = actual
-            write_checksums(checksums_path, checksums)
-            results.append(FetchResult(name, path, actual, "recorded"))
-        elif actual != expected:
-            raise ChecksumMismatchError(
-                f"{source.filename}: SHA-256 {actual} differs from the recorded {expected}"
-            )
-        else:
-            results.append(FetchResult(name, path, actual, "downloaded"))
+        archive = out_dir / source.filename
+        download(
+            source.url, archive, opener=opener, sleep=sleep, headers=credentials(source, environ)
+        )
+        if source.members:
+            extract(archive, source.members, out_dir / source.name)
+            archive.unlink()
+        for f in files:
+            actual = sha256_file(out_dir / f)
+            expected = checksums.get(f)
+            if expected is None:
+                checksums[f] = actual
+                write_checksums(checksums_path, checksums)
+                results.append(FetchResult(name, out_dir / f, actual, "recorded"))
+            elif actual != expected:
+                raise ChecksumMismatchError(
+                    f"{f}: SHA-256 {actual} differs from the recorded {expected}"
+                )
+            else:
+                results.append(FetchResult(name, out_dir / f, actual, "downloaded"))
     return results

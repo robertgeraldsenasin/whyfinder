@@ -68,49 +68,61 @@ def clean_interactions(
     """Parsed reviews → one row per (user, game), sorted by (user, game).
 
     Output columns: user (hashed), game, hours (clipped, 0 when missing), hours_missing, date (NaT
-    when missing), review_id (the kept review).
+    when missing), review_id (the kept review). For each (user, game) the review kept is the one
+    with the most hours, then the latest date, then the smallest ID (missing values last).
+
+    Built for tens of millions of rows: usernames and dates are factorised first, so each distinct
+    value is hashed or parsed once, and rows are ordered with one `np.lexsort` over numbers.
     """
     if not 0.0 < clip_quantile <= 1.0:
         raise ValueError("clip_quantile must be in (0, 1]")
     rows_in = len(reviews)
-    no_user = reviews["username"].isna()
-    df = reviews.loc[~no_user]
-    no_game = df["game"].isna()
-    df = df.loc[~no_game]
-    unknown = ~df["game"].isin(list(known_games))
-    df = df.loc[~unknown]
+    no_user = reviews["username"].isna().to_numpy(dtype=bool)
+    no_game = reviews["game"].isna().to_numpy(dtype=bool) & ~no_user
+    keep = ~no_user & ~no_game
+    games_all = reviews["game"].to_numpy(dtype="float64", na_value=np.nan)
+    known = np.fromiter(known_games, dtype="int64", count=len(known_games))
+    unknown = keep & ~np.isin(np.nan_to_num(games_all, nan=-1).astype("int64"), known)
+    keep &= ~unknown
+    idx = np.flatnonzero(keep)
 
-    df = pd.DataFrame(
-        {
-            "user": [hash_user(name, salt) for name in df["username"]],
-            "game": df["game"].astype("int64").to_numpy(),
-            "hours": df["hours"].astype("float64").to_numpy(),
-            "date": parse_dates(df["date"]).to_numpy(),
-            "review_id": df["review_id"].astype("int64").to_numpy(),
-        }
-    )
-    df = df.sort_values(
-        ["user", "game", "hours", "date", "review_id"],
-        ascending=[True, True, False, False, True],
-        na_position="last",
-        kind="mergesort",
-    )
-    deduped = df.drop_duplicates(["user", "game"], keep="first")
-    duplicates = len(df) - len(deduped)
+    names_codes, names = pd.factorize(reviews["username"].iloc[idx], sort=False)
+    hashed = pd.Series([hash_user(str(name), salt) for name in names], dtype="object")
+    user_rank, users_sorted = pd.factorize(hashed, sort=True)
+    user = np.asarray(user_rank, dtype="int64")[names_codes]
+    game = games_all[idx].astype("int64")
+    hours_raw = reviews["hours"].iloc[idx].to_numpy(dtype="float64", na_value=np.nan)
+    date_codes, date_values = pd.factorize(reviews["date"].iloc[idx], sort=False)
+    parsed = parse_dates(pd.Series(np.asarray(date_values, dtype="object"), dtype="object"))
+    nat = np.datetime64("NaT", "ns")
+    date_ns = np.append(parsed.to_numpy(dtype="datetime64[ns]"), nat)[date_codes]
+    review_id = reviews["review_id"].iloc[idx].to_numpy(dtype="int64")
 
-    hours = deduped["hours"]
-    present = hours.dropna()
-    clip = float(np.quantile(present.to_numpy(), clip_quantile)) if len(present) else 0.0
+    # Most hours, then latest date, then smallest review ID; missing hours and dates sort last.
+    hours_key = np.where(np.isnan(hours_raw), np.inf, -hours_raw)
+    date_int = date_ns.astype("int64")
+    date_key = np.where(np.isnat(date_ns), np.iinfo("int64").max, -date_int)
+    order = np.lexsort((review_id, date_key, hours_key, game, user))
+    u, g = user[order], game[order]
+    first = np.ones(len(order), dtype=bool)
+    first[1:] = (u[1:] != u[:-1]) | (g[1:] != g[:-1])
+    kept = order[first]
+    duplicates = len(order) - len(kept)
+
+    hours = hours_raw[kept]
+    missing = np.isnan(hours)
+    present = hours[~missing]
+    clip = float(np.quantile(present, clip_quantile)) if len(present) else 0.0
     out = pd.DataFrame(
         {
-            "user": deduped["user"].astype("str").to_numpy(),
-            "game": deduped["game"].to_numpy(),
-            "hours": hours.clip(lower=0.0, upper=clip).fillna(0.0).to_numpy(),
-            "hours_missing": hours.isna().to_numpy(),
-            "date": deduped["date"].to_numpy(),
-            "review_id": deduped["review_id"].to_numpy(),
+            "user": np.asarray(users_sorted, dtype="object")[user[kept]].astype("str"),
+            "game": game[kept],
+            "hours": np.where(missing, 0.0, np.clip(hours, 0.0, clip)),
+            "hours_missing": missing,
+            "date": date_ns[kept],
+            "review_id": review_id[kept],
         }
-    ).reset_index(drop=True)
+    )
 
     n = len(out)
     dates = out["date"].dropna()

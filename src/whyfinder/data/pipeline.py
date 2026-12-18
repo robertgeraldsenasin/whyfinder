@@ -23,6 +23,7 @@ import scipy.sparse as sp
 from whyfinder.data import contracts
 from whyfinder.data.clean import clean_games, clean_interactions
 from whyfinder.data.features import build_features
+from whyfinder.data.kaggle import parse_catalogue, parse_recommendations
 from whyfinder.data.kcore import kcore
 from whyfinder.data.parse import parse_games, parse_reviews
 from whyfinder.data.sources import SOURCES
@@ -42,19 +43,60 @@ def read_json(path: Path) -> Any:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def stage_parse(raw: Path, interim: Path, *, workers: int, tolerance: float) -> dict[str, Any]:
+#: The interim table the player quotes are read from, by catalogue: the Kaggle recommendations
+#: carry no text, so that pipeline keeps the UCSD reviews (and their text) beside its own.
+QUOTE_REVIEWS = {"ucsd": "reviews.parquet", "kaggle": "ucsd_reviews.parquet"}
+
+
+def stage_parse(
+    raw: Path, interim: Path, *, workers: int, tolerance: float, source: str = "ucsd"
+) -> dict[str, Any]:
+    """Parse the raw files of one catalogue (ADR-0021) into the interim tables."""
+    if source not in QUOTE_REVIEWS:
+        raise ValueError(f"unknown data.source {source!r}; expected one of {sorted(QUOTE_REVIEWS)}")
     reviews = parse_reviews(
         raw / SOURCES["reviews"].filename,
-        interim / "reviews.parquet",
+        interim / QUOTE_REVIEWS[source],
         interim / "review_text.parquet",
         workers=workers,
         tolerance=tolerance,
     )
-    games = parse_games(raw / SOURCES["games"].filename, interim / "games.parquet")
-    stats = {
-        name: {"lines": s.lines, "malformed": s.malformed, "written": s.written}
-        for name, s in (("reviews", reviews), ("games", games))
-    }
+    stats: dict[str, Any]
+    if source == "ucsd":
+        games = parse_games(raw / SOURCES["games"].filename, interim / "games.parquet")
+        stats = {
+            name: {"lines": s.lines, "malformed": s.malformed, "written": s.written}
+            for name, s in (("reviews", reviews), ("games", games))
+        }
+    else:
+        recs = SOURCES["recommendations"]
+        recommendations = parse_recommendations(
+            raw / recs.name / "recommendations.csv",
+            interim / "reviews.parquet",
+            tolerance=tolerance,
+        )
+        games = parse_catalogue(
+            raw / recs.name / "games.csv",
+            raw / recs.name / "games_metadata.json",
+            raw / SOURCES["catalogue"].name / "games.json",
+            interim / "games.parquet",
+            tolerance=tolerance,
+        )
+        stats = {
+            "source": "kaggle",
+            "reviews": {
+                "lines": recommendations.lines,
+                "malformed": recommendations.malformed,
+                "written": recommendations.written,
+                "not_recommended": recommendations.not_recommended,
+            },
+            "games": {"lines": games.lines, "malformed": games.malformed, "written": games.written},
+            "quote_reviews": {
+                "lines": reviews.lines,
+                "malformed": reviews.malformed,
+                "written": reviews.written,
+            },
+        }
     write_json(interim / "parse_stats.json", stats)
     return stats
 
@@ -65,7 +107,9 @@ def stage_clean(
     games = clean_games(pd.read_parquet(interim / "games.parquet"))
     contracts.check_games(games)
     reviews = pd.read_parquet(
-        interim / "reviews.parquet", columns=["review_id", "username", "game", "hours", "date"]
+        interim / "reviews.parquet",
+        columns=["review_id", "username", "game", "hours", "date"],
+        dtype_backend="pyarrow",  # tens of millions of rows: strings stay in Arrow, not objects
     )
     interactions, stats = clean_interactions(
         reviews, set(games["game"].tolist()), salt=salt, clip_quantile=clip_quantile

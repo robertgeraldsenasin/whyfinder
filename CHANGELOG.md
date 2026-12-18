@@ -7,6 +7,7 @@ and [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A bigger, newer catalogue (ADR-0021, #111): Kaggle's Game Recommendations on Steam (41M reviews to the end of 2022, of which 35.3M recommendations become interactions) and FronkonGames' Steam Games Dataset (155k games to December 2026, with descriptions, tags by votes and studios), selected by `data.source: kaggle`. The UCSD reviews stay as the source of player quotes. Kaggle archives are fetched at pinned versions with a token that never follows a redirect, and verified member by member; cleaning now factorises before hashing and sorts with one `lexsort`, so 41M rows fit a CI runner.
 - The sky has zoom and recentre buttons in a corner of its band, and +, − and 0 do the same from the keyboard (#102, FR-22). On a touch screen two fingers pinch to zoom and pan, starting on bare sky or on a pick; a double tap on empty sky zooms in there. One finger still scrolls the page.
 
 ### Changed
