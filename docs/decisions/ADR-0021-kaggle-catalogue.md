@@ -58,6 +58,25 @@ Option 2, selected by `data.source: kaggle` (`ucsd` still reproduces v1).
 - **CI data.** The CI subsample moves to the release `data-ci-v2` and takes 2% of users (there are
   far more of them).
 
+## The first data run
+
+On the CI runner, fetching took 45 s and the pipeline 12.5 minutes, from download to the slice and
+the quotes. Its numbers (`data/stats.json`):
+
+| | v1 (UCSD) | v2 (Kaggle) |
+| --- | --- | --- |
+| Interactions after cleaning | 6,889,728 | 35,304,383 |
+| Users after cleaning | 2,567,538 | 12,663,134 |
+| Games played | 15,474 | 37,419 |
+| Catalogue (games with metadata) | 32,132 | 166,785 |
+| k-core (k = 5): interactions, users, games | 3,484,694; 281,210; 11,961 | 18,033,639; 1,623,359; 31,896 |
+| Train cut-off T1, test start T2 | 2017-05-31, 2017-10-01 | 2022-01-04, 2022-07-09 |
+| Train interactions | 2,787,177 | 14,421,875 |
+
+The heaviest stage peaked at 15.2 GB of the runner's 16 GB. Two fixes followed: the 1 GB metadata
+file is decoded one record at a time, and cleaning shares the hashed user strings instead of
+copying them. Every stage now reports its own peak (`WHYFINDER_PEAK=1`).
+
 ## Consequences
 
 - Every number in `results/` and the README describes v1's data until the models are evaluated

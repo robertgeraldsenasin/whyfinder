@@ -48,6 +48,20 @@ def version() -> None:
 @app.callback()
 def main() -> None:
     """Whyfinder command line."""
+    import os
+
+    if os.environ.get("WHYFINDER_PEAK") == "1":
+        # data.yml sets this: each stage reports its peak memory, so a stage near the runner's
+        # 16 GB shows up before it fails.
+        import atexit
+        import resource
+        import sys
+
+        def report() -> None:
+            peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6  # kB on Linux
+            print(f"peak memory {peak:.2f} GB: whyfinder {' '.join(sys.argv[1:])}", file=sys.stderr)
+
+        atexit.register(report)
 
 
 @data_app.command("fetch")

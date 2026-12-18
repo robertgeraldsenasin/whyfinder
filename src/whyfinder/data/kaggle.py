@@ -177,6 +177,58 @@ def iter_json_lines(path: Path) -> Iterator[dict[str, Any] | None]:
             yield value if isinstance(value, dict) else None
 
 
+_WS = re.compile(r"\s*")
+#: The FronkonGames fields the catalogue reads; the rest of each record (long descriptions,
+#: screenshots, movies, languages) is dropped as soon as the record is decoded.
+FRONKON_FIELDS = (
+    "name",
+    "release_date",
+    "price",
+    "short_description",
+    "header_image",
+    "developers",
+    "publishers",
+    "genres",
+    "categories",
+    "tags",
+    "positive",
+    "negative",
+    "metacritic_score",
+)
+
+
+def iter_object_items(path: Path) -> Iterator[tuple[str, Any]]:
+    """The (key, value) pairs of a JSON file holding one large object, decoding one value at a time,
+    so a 1 GB file never becomes 1 GB of Python objects at once."""
+    text = path.read_text(encoding="utf-8")
+    decoder = json.JSONDecoder()
+
+    def skip(i: int) -> int:
+        match = _WS.match(text, i)
+        return match.end() if match else i
+
+    i = skip(0)
+    if text[i : i + 1] != "{":
+        raise ValueError(f"{path.name}: expected an object keyed by app ID")
+    i = skip(i + 1)
+    if text[i : i + 1] == "}":
+        return
+    while True:
+        key, i = decoder.raw_decode(text, i)
+        i = skip(i)
+        if text[i : i + 1] != ":":
+            raise ValueError(f"{path.name}: expected ':' at character {i}")
+        value, i = decoder.raw_decode(text, skip(i + 1))
+        yield str(key), value
+        i = skip(i)
+        if text[i : i + 1] == ",":
+            i = skip(i + 1)
+        elif text[i : i + 1] == "}":
+            return
+        else:
+            raise ValueError(f"{path.name}: expected ',' or '}}' at character {i}")
+
+
 def catalogue_row(
     app: int, kaggle: dict[str, Any], meta: dict[str, Any], fg: dict[str, Any]
 ) -> dict[str, Any]:
@@ -237,19 +289,14 @@ def parse_catalogue(
             malformed += 1
             continue
         meta.setdefault(app, entry)
-    with fronkon.open("rb") as f:
-        raw = json.load(f)
-    if not isinstance(raw, dict):
-        raise ValueError(f"{fronkon.name}: expected an object keyed by app ID")
     fg: dict[int, dict[str, Any]] = {}
-    for key, record in raw.items():
+    for key, record in iter_object_items(fronkon):
         lines += 1
         app = _int(key)
         if app is None or not isinstance(record, dict):
             malformed += 1
             continue
-        fg.setdefault(app, record)
-    del raw
+        fg.setdefault(app, {k: record[k] for k in FRONKON_FIELDS if k in record})
     _check(fronkon, lines, malformed, tolerance)
 
     out_games.parent.mkdir(parents=True, exist_ok=True)

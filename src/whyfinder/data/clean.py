@@ -115,7 +115,8 @@ def clean_interactions(
     clip = float(np.quantile(present, clip_quantile)) if len(present) else 0.0
     out = pd.DataFrame(
         {
-            "user": np.asarray(users_sorted, dtype="object")[user[kept]].astype("str"),
+            # Indexing an object array shares the hashed strings instead of copying 35M of them.
+            "user": np.asarray(users_sorted, dtype="object")[user[kept]],
             "game": game[kept],
             "hours": np.where(missing, 0.0, np.clip(hours, 0.0, clip)),
             "hours_missing": missing,

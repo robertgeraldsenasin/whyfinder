@@ -60,7 +60,7 @@ jobs:
       - name: Run the pipeline
         run: |
           # Print each stage's peak memory and time: the Kaggle catalogue is 41M rows.
-          export PYTHONUNBUFFERED=1
+          export PYTHONUNBUFFERED=1 WHYFINDER_PEAK=1
           if [ -x /usr/bin/time ]; then
             /usr/bin/time -v uv run dvc repro ${{ inputs.targets }}
           else

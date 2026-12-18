@@ -146,3 +146,16 @@ def test_fetch_asks_for_the_kaggle_sources(kaggle_workdir: Path) -> None:
     result = CliRunner().invoke(app, ["data", "fetch"], env={"KAGGLE_API_TOKEN": ""})
     assert result.exit_code != 0
     assert "no checksum recorded for recommendations/" in str(result.exception)
+
+
+def test_object_items_decode_one_value_at_a_time(tmp_path: Path) -> None:
+    from whyfinder.data.kaggle import iter_object_items
+
+    path = tmp_path / "x.json"
+    path.write_text(' { "1" : {"a": [1, {"b": "}"}]},\n "2":{} , "x": 3 }  ')
+    assert list(iter_object_items(path)) == [("1", {"a": [1, {"b": "}"}]}), ("2", {}), ("x", 3)]
+    path.write_text("{}")
+    assert list(iter_object_items(path)) == []
+    path.write_text('{"1": {} "2": {}}')
+    with pytest.raises(ValueError, match="expected ','"):
+        list(iter_object_items(path))
