@@ -314,7 +314,9 @@
             </ul>
             <p class="legend micro"><span class="key e"></span> EASE^R part <span class="key p"></span> PageRank part</p>
             <p class="micro">c<sub>B</sub> = {num(app.model?.cB ?? 0, 5)}, c<sub>Π</sub> = {num(app.model?.cPi ?? 0, 5)} (99th percentile, from the Python build)</p>
-            {#if app.verified}
+            {#if app.catalogue}
+              <p class="micro">Built offline over all {int(app.catalogue.n)} games of the served catalogue, whose rows your browser fetched for your games. The live build above runs on the {int(app.slice?.gram.n ?? 0)} most-played, the most a browser solves in a few seconds.</p>
+            {:else if app.verified}
               <p class="micro ok">✓ Recomputed here from all {games.length} PageRank rows in {app.verified.seconds.toFixed(1)} s: c<sub>Π</sub> = {num(app.verified.cPi, 5)}, c<sub>B</sub> = {num(app.verified.cB, 5)}</p>
             {:else}
               <button class="btn" onclick={() => app.verify()} disabled={!!app.progress}>{app.progress?.phase === 'pi' ? `Computing ${app.progress.done}/${app.progress.total} rows…` : 'Verify the constants in your browser'}</button>

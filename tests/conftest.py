@@ -187,7 +187,9 @@ def _fronkon_games() -> dict[str, dict[str, object]]:
     ):  # two Kaggle games lack metadata here
         out[str(game)] = {
             "name": f"Game {game}",
-            "release_date": f"Mar {1 + i % 27}, {2012 + i % 14}",
+            "release_date": "Jun 1, 2025"
+            if game in NEW_GAMES
+            else f"Mar {1 + i % 27}, {2012 + i % 14}",
             "price": 0.0 if game == 101 else 9.99 + i,
             "short_description": (
                 f"<p>A <b>{tags[i % 8].lower()}</b> game &amp; more about {game}.</p>"

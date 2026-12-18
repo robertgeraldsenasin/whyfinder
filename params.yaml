@@ -25,6 +25,13 @@ demo:                     # ADR-0015: the slice the browser engine and the API r
   quotes_per_game: 12     # review evidence: sentences of at most 25 words (NFR-07)
   terms_per_game: 30
   reviews_per_game: 4000  # read at most this many reviews per game (smallest IDs)
+catalogue:                # ADR-0022: the served catalogue, built offline; the browser fetches rows on demand
+  played: 12000           # games with the most train players: EASE^R, co-play and the graph
+  new_min_reviews: 2000   # games newer than the play data join through the graph with this many Steam reviews
+  new_max: 3000
+  row_k: 100              # entries kept per row of M (the served model is the truncated one)
+  shard_games: 128        # rows per file the browser fetches
+  layout_neighbors: 8
 graph:
   restart_alpha: 0.15
   push_eps: 1.0e-6

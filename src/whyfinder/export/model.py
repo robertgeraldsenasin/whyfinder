@@ -158,7 +158,9 @@ def _sparse(row: np.ndarray) -> list[list[float]]:
     return [[int(i), float(row[i])] for i in np.flatnonzero(row)]
 
 
-def goldens(model: Model) -> dict[str, Any]:
+def goldens(
+    model: Model, histories: Sequence[Sequence[tuple[str, float]]] = GOLDEN_HISTORIES
+) -> dict[str, Any]:
     """What the TypeScript engine must reproduce (see web/src/engine/engine.test.ts)."""
     p = model.params
     ids = model.game_ids
@@ -179,7 +181,7 @@ def goldens(model: Model) -> dict[str, Any]:
 
     cases: list[dict[str, Any]] = []
     first_seed: int | None = None
-    for spec in GOLDEN_HISTORIES:
+    for spec in histories:
         if any(title not in by_title for title, _ in spec):
             continue
         history = [

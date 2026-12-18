@@ -43,6 +43,19 @@ against 4% of the template's. The default, llama3.1:8b, is as often entailed as 
 it speaks and falls back on 30% of picks for length, so generation stays opt-in. Still to come:
 grades for the 150 retrieval queries (the sheet and guide are in `docs/labelling/`).
 
+## The ask box (ADR-0023, FR-24)
+
+Retrieval for a question, not for a pick. Every game of the served catalogue is a document (title
+and tags twice, genres, studios, short description; hyphens joined, so "co-op" is "coop"). The API
+fuses BM25 and LSA rankings by RRF; the browser twin uses BM25 alone. With games in your sky, the
+retrieved games are re-ranked by RRF against the model's ranking by score. Each pick gets one
+sentence from its evidence: the words it matched and where, and the whole-percent share of its
+score each of your games gave. An OpenAI-compatible model may reword the drafts
+(`WHYFINDER_ASK_LLM_URL`, `_KEY`, `_MODEL`); a reworded sentence stands only if it names its game,
+names no other catalogue game than those behind it, states only its own percentages, quotes only
+matched words and stays within 60 words. Code: `rag/games.py`, `rag/answer.py`,
+`web/src/engine/ask.ts`.
+
 ## One explanation, step by step
 
 1. **Inputs:** the pick, its top-5 attributions (E1), the counterfactual set (E2), up to 2 graph paths

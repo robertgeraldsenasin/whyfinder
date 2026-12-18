@@ -20,7 +20,7 @@
       if (owned.has(i)) return;
       const t = g.title.toLowerCase();
       const at = t.indexOf(q);
-      if (at >= 0) hits.push([i, (at === 0 ? 0 : 1) * 1e7 - g.plays]);
+      if (at >= 0) hits.push([i, (at === 0 ? 0 : 1) * 1e9 - (g.plays || (g.reviews ?? 0) / 20)]);
     });
     return hits
       .sort((a, b) => a[1] - b[1])

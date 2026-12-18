@@ -1,5 +1,7 @@
-# The REST API (FR-21; ADR-0019): the glass-box model on the committed demo slice and the review
-# index over its quotes (ADR-0010), behind uvicorn. Start-up indexes the reviews (about 20 s).
+# The REST API (FR-21): the served catalogue (ADR-0022) with the ask box (ADR-0023) when
+# web/public/data/catalogue was fetched before the build, otherwise the demo slice (ADR-0019); and
+# the review index over the quotes (ADR-0010), behind uvicorn. Start-up indexes the reviews and the
+# catalogue's games (about 30 s).
 #   docker build -f docker/Dockerfile.api --build-arg GIT_SHA=$(git rev-parse HEAD) -t whyfinder-api .
 #   docker run -p 8000:8000 whyfinder-api
 FROM python:3.12-slim
@@ -18,7 +20,8 @@ RUN uv sync --frozen --no-dev --group serve --no-install-project
 COPY src ./src
 RUN uv sync --frozen --no-dev --group serve
 COPY params.yaml ./
-COPY web/public/data/demo-slice.json web/public/data/reviews.json ./web/public/data/
+# The slice and quotes always; the catalogue too, when it was fetched (it is never committed).
+COPY web/public/data/ ./web/public/data/
 
 ARG GIT_SHA=unknown
 ENV WHYFINDER_GIT_SHA=${GIT_SHA} \
@@ -27,6 +30,6 @@ RUN useradd --create-home --uid 10001 whyfinder
 USER whyfinder
 
 EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=3s --start-period=60s \
+HEALTHCHECK --interval=30s --timeout=3s --start-period=90s \
   CMD python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/healthz', timeout=2)"
-CMD ["whyfinder", "serve", "run", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "if [ -f web/public/data/catalogue/catalogue.json ]; then exec whyfinder serve run --host 0.0.0.0 --port 8000 --catalogue web/public/data/catalogue; else exec whyfinder serve run --host 0.0.0.0 --port 8000; fi"]

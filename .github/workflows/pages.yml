@@ -29,6 +29,18 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - name: Fetch the served catalogue (ADR-0022; without it the slice serves)
+        working-directory: web
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rel=$(cat ../data/ci-release)
+          if gh release download "$rel" --repo "$GITHUB_REPOSITORY" --pattern catalogue.tar.gz --dir /tmp/catalogue; then
+            mkdir -p public/data && tar -xzf /tmp/catalogue/catalogue.tar.gz -C public/data
+            echo "catalogue: $(ls public/data/catalogue/rows | wc -l) shards, $(du -sh public/data/catalogue | cut -f1)"
+          else
+            echo "no catalogue in $rel: the slice serves"
+          fi
       - name: Build
         working-directory: web
         run: npm ci && npm run build
@@ -73,8 +85,16 @@ jobs:
           assert n >= 2 and len(s['games']) == n and len(s['gram']['packed_upper']) == n * (n + 1) // 2
           assert m['cB'] > 0 and m['cPi'] > 0
           assert len(r['games']) == n
-          print(n, 'games')
-          "; then
+          print(n, 'games in the slice')
+          " \
+              && (! curl -fsS -o catalogue.json "$SITE/data/catalogue/catalogue.json" || python3 -c "
+          import json, urllib.request
+          c = json.load(open('catalogue.json'))
+          assert c['n'] == len(c['games']['id']) and c['cB'] > 0 and c['cPi'] > 0
+          shard = urllib.request.urlopen('$SITE/data/catalogue/rows/000.bin').read()
+          assert len(shard) > 4
+          print(c['n'], 'games in the served catalogue,', c['shards']['count'], 'shards')
+          "); then
               echo "healthy"; exit 0
             fi
             echo "not yet (attempt $attempt)"; sleep 20

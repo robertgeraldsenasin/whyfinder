@@ -72,6 +72,17 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - name: Install
         run: npm ci
+      - name: Fetch the served catalogue (ADR-0022; without it the slice serves)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rel=$(cat ../data/ci-release)
+          if gh release download "$rel" --repo "$GITHUB_REPOSITORY" --pattern catalogue.tar.gz --dir /tmp/catalogue; then
+            mkdir -p public/data && tar -xzf /tmp/catalogue/catalogue.tar.gz -C public/data
+            echo "catalogue: $(ls public/data/catalogue/rows | wc -l) shards, $(du -sh public/data/catalogue | cut -f1)"
+          else
+            echo "no catalogue in $rel: the slice serves"
+          fi
       - name: Build
         run: npm run build
       - name: Keep the build (for reviewing a branch without deploying it)
@@ -126,6 +137,14 @@ jobs:
       IMAGE: ghcr.io/${{ github.repository_owner }}/whyfinder-api
     steps:
       - uses: actions/checkout@v7
+      - name: Fetch the served catalogue (ADR-0022; the image serves it and the ask box)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rel=$(cat data/ci-release)
+          if gh release download "$rel" --repo "$GITHUB_REPOSITORY" --pattern catalogue.tar.gz --dir /tmp/catalogue; then
+            tar -xzf /tmp/catalogue/catalogue.tar.gz -C web/public/data
+          fi
       - name: Build
         run: docker build -f docker/Dockerfile.api --build-arg GIT_SHA=${{ github.sha }} -t "$IMAGE:${{ github.sha }}" .
       - name: Smoke test (health, version, a recommendation, an explanation, a problem)
@@ -149,6 +168,12 @@ jobs:
             -H 'content-type: application/json' -d '{"liked_game_ids": ["1"]}')
           test "$code" = 404
           jq -e '.status == 404' /tmp/problem.json
+          if [ -f web/public/data/catalogue/catalogue.json ]; then
+            jq -e '.model_version == "blend-catalogue-1"' /tmp/version.json
+            curl -fs -X POST localhost:8000/ask -H 'content-type: application/json' \
+              -d '{"question": "cozy farming with friends", "liked_game_ids": ["620"], "k": 5}' | tee /tmp/ask.json
+            jq -e '(.picks | length == 5) and (.picks[0].matched | length > 0) and (.picks[0].sentence | length > 0)' /tmp/ask.json
+          fi
       - name: Server log
         if: always()
         run: docker logs api || true

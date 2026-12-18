@@ -12,6 +12,7 @@
   import { app, type SceneLine } from '../state.svelte';
 
   const games = $derived(app.slice?.games ?? []);
+  const latest = $derived(games.reduce((y, g) => Math.max(y, g.year ?? 0), 0));
   const result = $derived(app.result && !app.stale ? app.result : null);
   const closeness = $derived(result ? closenessOf(result.scores, result.history.map(([j]) => j)) : null);
   const landedAll = $derived(!!result && app.landed >= result.picks.length);
@@ -39,17 +40,24 @@
   $effect(() => {
     const history = app.history.map((h) => h.index);
     if (!result) {
+      // The ask box's answers light up and the camera frames them with your games (ADR-0023).
+      const asked = app.asked?.picks.map((p) => p.game) ?? [];
+      let glow: Float32Array | null = null;
+      if (asked.length) {
+        glow = new Float32Array(games.length);
+        asked.forEach((g, k) => (glow![g] = 1 - k * 0.06));
+      }
       app.scene = {
-        focus: history,
+        focus: [...history, ...asked],
         history,
         picks: [],
         selected: null,
         lines: [],
-        glow: null,
+        glow,
         hubs: [],
         hubGlow: null,
-        dim: 0,
-        key: `discover:${history.join(',')}`,
+        dim: asked.length ? 0.35 : 0,
+        key: `discover:${history.join(',')}:${asked.join(',')}`,
         closeness: null,
         fall: null,
       };
@@ -91,7 +99,9 @@
         <Wordmark size="var(--lockup)" ribbon="Find your next game. Know why." />
       </h1>
       <p class="lead">
-        <strong>Name the games you love.</strong> Ten picks are dealt into your sky from Steam's {games.length ? `${games.length.toLocaleString('en-US')} ` : ''}most-played games, and every
+        <strong>Name the games you love.</strong> Ten picks are dealt into your sky from {app.catalogue
+          ? `${games.length.toLocaleString('en-US')} Steam games, releases up to ${latest},`
+          : `Steam's ${games.length ? `${games.length.toLocaleString('en-US')} ` : ''}most-played games,`} and every
         one shows its hand: the exact reasons, and what players say.
       </p>
       <GameSearch size="hero" />

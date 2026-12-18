@@ -59,6 +59,12 @@ stages:
     params: [data.source, demo.quotes_per_game, demo.terms_per_game, demo.reviews_per_game, data.user_salt]
     outs:
       - data/export/reviews.json: {cache: false}
+  export_catalogue:
+    cmd: uv run whyfinder export catalogue
+    deps: [data/processed/train.parquet, data/processed/valid.parquet, data/processed/games.parquet, data/split.json, data/export/demo-slice.json, src/whyfinder/export/catalogue.py, src/whyfinder/eval/served.py, src/whyfinder/core, src/whyfinder/graph]
+    params: [seed, data.source, catalogue, ease, graph, blend, recency, dpp, eval.k, eval.max_users, eval.bootstrap_resamples, data.confidence]
+    outs:
+      - data/export/catalogue: {cache: false}
   eval_valid:
     cmd: uv run whyfinder eval --data data/processed --split valid --out data/export/eval-valid.json
     deps:
