@@ -135,7 +135,18 @@ a crimson ribbon with forked ends sits beneath it: "Find your next game. Know wh
 | Your hand | Ranked list of ten mini cards (rank and suit on bone), title, closeness star and tier, "picked for variety"; rows are dealt in as each card lands; a suit key beneath |
 | Pick card | Bone card face: indices, Steam art (fallback plate), stamped tier, title, studio, year, price; then View on Steam; closeness scale; which suit and how much it carried; Because you love (exact shares, crimson co-play and violet graph parts); Players who also played X say (balloons); Other players say; Both communities talk about; What would change it; How it connects to your games |
 | Settings | Star colours, sound and volume, impact effects |
-| Inspect card | Click any star: a small bone card with title, studio, price, tags, Add to your sky |
+| Inspect card | Click any star: a small bone card with title, studio, price, tags, Add to your sky; beside its star, flipped to the other side near an edge, never off the screen |
+| Sky controls | Zoom in, zoom out and recentre, 40 px squares in the top right of the sky's band (keys +, − and 0); hidden while cards are dealt |
+
+### The sky's camera
+
+The camera frames what matters (your stars and the picks), fitted on each axis to the band's shape.
+Wheel, trackpad pinch, two-finger pinch, double tap on empty sky and the buttons move it; after that
+it stays where you put it. Choosing another pick only pans, zooming out if it must, to bring that pick
+and its reasons into view; new picks, a changed sky, Recentre and turning a phone frame again. On a
+touch screen one finger scrolls the page vertically and drags the sky sideways; two fingers belong to
+the sky, unless the page itself is pinch-zoomed, when they zoom the page so it can always be zoomed
+back out.
 
 ## Motion (ADR-0016, ADR-0017, ADR-0018)
 

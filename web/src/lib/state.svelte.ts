@@ -83,6 +83,8 @@ class AppState {
   falling = $state(false);
   /** Ask the atlas to finish the starfall at once. */
   skipFall = $state(0);
+  /** Ask the atlas to move its camera (the sky's zoom buttons); `seq` makes each press new. */
+  skyCommand = $state.raw<{ kind: 'in' | 'out' | 'fit'; seq: number } | null>(null);
   evidence = $state.raw<Evidence | null>(null);
   /** A running API to ask for its own sentences (`?api=`, live mode); null in the static demo. */
   api = $state<string | null>(null);

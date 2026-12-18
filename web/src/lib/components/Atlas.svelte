@@ -46,11 +46,13 @@
   const target = { x: 0.5, y: 0.5, zoom: 1 };
   let userMoved = false;
   let stage = { x: 0, y: 0, w: 1, h: 1 };
+  let headerBottom = 0;
   let width = 1;
   let height = 1;
   let dpr = 1;
   let pointer = { x: 0, y: 0 };
   let sceneKey = '';
+  let focusKey = '';
   let drawStart = 0;
   let raf = 0;
   let last = 0;
@@ -198,35 +200,82 @@
     const el = document.querySelector<HTMLElement>('[data-stage]');
     const r = el?.getBoundingClientRect();
     stage = r && r.width > 40 && r.height > 40 ? { x: r.left, y: r.top, w: r.width, h: r.height } : { x: 0, y: 0, w: width, h: height };
+    headerBottom = Math.max(0, document.querySelector('header')?.getBoundingClientRect().bottom ?? 0);
   }
   const scale = () => cam.zoom * Math.min(stage.w, stage.h) * 0.94;
   const toScreen = (x: number, y: number): [number, number] => [
     stage.x + stage.w / 2 + (x - cam.x) * scale() + shake.x,
     stage.y + stage.h / 2 + (y - cam.y) * scale() + shake.y,
   ];
-  const toMap = (sx: number, sy: number): [number, number] => [
-    cam.x + (sx - stage.x - stage.w / 2) / scale(),
-    cam.y + (sy - stage.y - stage.h / 2) / scale(),
+
+  const MIN_ZOOM = 0.7;
+  const MAX_ZOOM = 8;
+  const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
+  /** Pixels per map unit at a zoom, and the map point under a screen point for the camera's target
+   * (not where it is mid-glide), so gestures stay put under the fingers. */
+  const scaleAt = (zoom: number) => zoom * Math.min(stage.w, stage.h) * 0.94;
+  const targetToMap = (sx: number, sy: number): [number, number] => [
+    target.x + (sx - stage.x - stage.w / 2) / scaleAt(target.zoom),
+    target.y + (sy - stage.y - stage.h / 2) / scaleAt(target.zoom),
   ];
 
-  function frame(scene: Scene): void {
+  /** Fit the stars that matter into the band, whatever its shape: a wide desktop stage or a short,
+   * square-ish phone band. The span is fitted on each axis separately, with room for labels. */
+  function fitTarget(points: number[]): { x: number; y: number; zoom: number } {
     const games = app.slice?.games;
-    if (!games || scene.focus.length === 0) {
-      Object.assign(target, { x: 0.5, y: 0.5, zoom: 1 });
-      return;
-    }
+    if (!games || points.length === 0) return { x: 0.5, y: 0.5, zoom: 1 };
     let x0 = 1,
       y0 = 1,
       x1 = 0,
       y1 = 0;
-    for (const i of scene.focus) {
+    for (const i of points) {
       x0 = Math.min(x0, games[i].x);
       y0 = Math.min(y0, games[i].y);
       x1 = Math.max(x1, games[i].x);
       y1 = Math.max(y1, games[i].y);
     }
-    const span = Math.max(x1 - x0, y1 - y0, 0.12) + 0.12;
-    Object.assign(target, { x: (x0 + x1) / 2, y: (y0 + y1) / 2, zoom: Math.min(5, Math.max(1, 1 / span)) });
+    const base = scaleAt(1);
+    const xs = Math.max(x1 - x0, 0.1) + 0.14;
+    const ys = Math.max(y1 - y0, 0.1) + 0.14;
+    const zoom = Math.min(stage.w / (xs * base), stage.h / (ys * base));
+    return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, zoom: Math.min(4, Math.max(1, zoom)) };
+  }
+
+  function frame(scene: Scene): void {
+    Object.assign(target, fitTarget(scene.focus));
+  }
+
+  /** Zoom by a factor keeping the map point under (sx, sy) where it is on screen. */
+  function zoomAt(sx: number, sy: number, zoom: number): void {
+    const [mx, my] = targetToMap(sx, sy);
+    const z = clampZoom(zoom);
+    target.x = mx - (sx - stage.x - stage.w / 2) / scaleAt(z);
+    target.y = my - (sy - stage.y - stage.h / 2) / scaleAt(z);
+    target.zoom = z;
+    moved();
+  }
+
+  /** The user moved the camera: it stays where they put it until they recentre or new picks come. */
+  function moved(): void {
+    if (app.reducedMotion) Object.assign(cam, target);
+    userMoved = true;
+    wake();
+  }
+
+  /** Keep the selected pick and its reasons on screen without undoing the user's zoom: pan only if
+   * one of them is outside the band, and zoom out only if they cannot all fit. */
+  function keepInView(points: number[]): void {
+    const games = app.slice?.games;
+    if (!games || points.length === 0) return;
+    const fit = fitTarget(points);
+    const s = scaleAt(target.zoom);
+    const halfW = (stage.w / 2) * 0.86;
+    const halfH = (stage.h / 2) * 0.86;
+    const outside = points.some((i) => Math.abs((games[i].x - target.x) * s) > halfW || Math.abs((games[i].y - target.y) * s) > halfH);
+    if (!outside) return;
+    target.x = fit.x;
+    target.y = fit.y;
+    target.zoom = Math.min(target.zoom, fit.zoom);
   }
 
   function step(dt: number): boolean {
@@ -644,6 +693,11 @@
     ctx.globalCompositeOperation = 'source-over';
     drawBackground(ctx, time, still);
     if (!games) return;
+    // Games never draw over the header: zoomed in, a star or its label would sit on the nav's words.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, headerBottom, width, height);
+    ctx.clip();
 
     const zoomR = Math.min(1.9, 0.8 + cam.zoom * 0.28);
     const owned = new Set(scene.history);
@@ -1064,6 +1118,7 @@
       ctx.globalAlpha = 1;
     }
 
+    ctx.restore();
     drawFlashes(time);
 
     // Keep keyboard markers and the inspect card on their stars.
@@ -1074,9 +1129,18 @@
     }
     const anchor = document.querySelector<HTMLElement>('[data-anchor-game]');
     if (anchor) {
+      // Beside its star, but never off the screen: a star near the right edge of a phone gets its
+      // card on its left, and one near the bottom gets it lifted up.
       const g = games[Number(anchor.dataset.anchorGame)];
       const [x, y] = toScreen(g.x, g.y);
-      anchor.style.transform = `translate(${Math.round(x + 16)}px, ${Math.round(y - 16)}px)`;
+      const card = anchor.firstElementChild as HTMLElement | null;
+      const w = card?.offsetWidth ?? 264;
+      const h = card?.offsetHeight ?? 180;
+      let left = x + 16;
+      if (left + w > width - 8) left = x - 16 - w;
+      left = Math.max(8, Math.min(width - 8 - w, left));
+      const top = Math.max(8, Math.min(height - 8 - h, y - 16));
+      anchor.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
     }
   }
 
@@ -1249,6 +1313,7 @@
   }
 
   function resize(): void {
+    const turned = (window.innerWidth > window.innerHeight) !== (width > height);
     dpr = Math.min(2, window.devicePixelRatio || 1);
     width = window.innerWidth;
     height = window.innerHeight;
@@ -1260,6 +1325,13 @@
     }
     buildNebula();
     measureStage();
+    // A new window shape (a phone turned, a window resized): fit again unless the user is exploring;
+    // turning a phone always fits again, since what was on screen no longer fits the band.
+    if (!userMoved || turned) {
+      userMoved = false;
+      frame(app.scene);
+      if (app.reducedMotion) Object.assign(cam, target);
+    }
     wake();
   }
 
@@ -1281,7 +1353,28 @@
     return best;
   }
 
+  // ---------- gestures ----------
+  // One finger (or the mouse) drags the sky and a tap inspects a star; two fingers pinch to zoom and
+  // pan together; a double tap on empty sky zooms in there. Each finger is tracked by pointer id so
+  // the second finger of a pinch never reads as a drag or a tap.
   let drag: { x: number; y: number; cx: number; cy: number; moved: boolean } | null = null;
+  const fingers = new Map<number, { x: number; y: number }>();
+  let pinch: { d0: number; z0: number; mx: number; my: number } | null = null;
+  let lastTap = { t: 0, x: 0, y: 0 };
+  let lastPointer = 'mouse';
+  /** The page itself is pinch-zoomed (by a pinch outside the sky): hand pinches back to the
+   * browser so you can always zoom the page out again from anywhere, the sky included. */
+  let pageZoomed = $state(false);
+
+  const midpoint = (a: { x: number; y: number }, b: { x: number; y: number }) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+
+  function startPinch(): void {
+    const [a, b] = [...fingers.values()];
+    const m = midpoint(a, b);
+    const [mx, my] = targetToMap(m.x, m.y);
+    pinch = { d0: Math.max(12, Math.hypot(a.x - b.x, a.y - b.y)), z0: target.zoom, mx, my };
+    drag = null;
+  }
 
   function onPointerDown(e: PointerEvent): void {
     sfx.unlock();
@@ -1290,38 +1383,100 @@
       wake();
       return;
     }
-    drag = { x: e.clientX, y: e.clientY, cx: target.x, cy: target.y, moved: false };
+    lastPointer = e.pointerType;
+    if (e.pointerType === 'touch') fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size >= 2) {
+      if (!pageZoomed) startPinch();
+      else drag = null;
+      return;
+    }
+    // A finger on a pick's marker can start a pinch but not a drag: its tap selects the pick.
+    drag = e.target === canvas ? { x: e.clientX, y: e.clientY, cx: target.x, cy: target.y, moved: false } : null;
   }
   function onPointerMove(e: PointerEvent): void {
     pointer = { x: e.clientX, y: e.clientY };
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && fingers.size >= 2) {
+      const [a, b] = [...fingers.values()];
+      const m = midpoint(a, b);
+      const z = clampZoom((pinch.z0 * Math.hypot(a.x - b.x, a.y - b.y)) / pinch.d0);
+      target.zoom = z;
+      target.x = pinch.mx - (m.x - stage.x - stage.w / 2) / scaleAt(z);
+      target.y = pinch.my - (m.y - stage.y - stage.h / 2) / scaleAt(z);
+      moved();
+      return;
+    }
     if (drag && e.buttons) {
-      const dx = (e.clientX - drag.x) / scale();
-      const dy = (e.clientY - drag.y) / scale();
+      const dx = (e.clientX - drag.x) / scaleAt(target.zoom);
+      const dy = (e.clientY - drag.y) / scaleAt(target.zoom);
       if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 4) drag.moved = true;
       target.x = drag.cx - dx;
       target.y = drag.cy - dy;
-      if (app.reducedMotion) Object.assign(cam, target);
-      userMoved = true;
+      if (drag.moved) moved();
     }
-    hovered = nearest(e.clientX, e.clientY);
-    tooltip = hovered !== null ? { x: e.clientX, y: e.clientY } : null;
+    if (e.pointerType !== 'touch') {
+      hovered = nearest(e.clientX, e.clientY);
+      tooltip = hovered !== null ? { x: e.clientX, y: e.clientY } : null;
+    }
     wake();
   }
   function onPointerUp(e: PointerEvent): void {
-    if (drag && !drag.moved) app.inspect = nearest(e.clientX, e.clientY, e.pointerType === 'touch' ? 28 : 16);
+    fingers.delete(e.pointerId);
+    if (pinch || fingers.size > 0) {
+      // A pinch ends when a finger lifts; the one left carries on as a drag, never as a tap.
+      pinch = null;
+      const rest = [...fingers.values()][0];
+      drag = rest ? { x: rest.x, y: rest.y, cx: target.x, cy: target.y, moved: true } : null;
+      return;
+    }
+    if (drag && !drag.moved) {
+      const touch = e.pointerType !== 'mouse';
+      const hit = nearest(e.clientX, e.clientY, touch ? 28 : 16);
+      const now = performance.now();
+      if (touch && hit === null && now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 32) {
+        zoomAt(e.clientX, e.clientY, target.zoom * 2);
+        lastTap = { t: 0, x: 0, y: 0 };
+      } else {
+        app.inspect = hit;
+        lastTap = { t: now, x: e.clientX, y: e.clientY };
+      }
+    }
     drag = null;
+  }
+  function onPointerCancel(e: PointerEvent): void {
+    // The browser took the gesture (a vertical swipe scrolling the page).
+    fingers.delete(e.pointerId);
+    if (fingers.size < 2) pinch = null;
+    drag = null;
+  }
+  function onDoubleClick(e: MouseEvent): void {
+    // A double tap is handled on pointerup; some phones also send dblclick for it.
+    if (lastPointer === 'touch') return;
+    if (nearest(e.clientX, e.clientY) === null) zoomAt(e.clientX, e.clientY, target.zoom * 2);
   }
   function onWheel(e: WheelEvent): void {
     e.preventDefault();
-    const [mx, my] = toMap(e.clientX, e.clientY);
-    const factor = Math.exp(-e.deltaY * 0.0015);
-    const zoom = Math.min(8, Math.max(0.7, target.zoom * factor));
-    target.x = mx - (mx - target.x) * (target.zoom / zoom);
-    target.y = my - (my - target.y) * (target.zoom / zoom);
-    target.zoom = zoom;
-    if (app.reducedMotion) Object.assign(cam, target);
-    userMoved = true;
-    wake();
+    // Trackpad pinches arrive as ctrl+wheel with small deltas: give them a stronger step.
+    const k = e.ctrlKey ? 0.01 : 0.0015;
+    zoomAt(e.clientX, e.clientY, target.zoom * Math.exp(-e.deltaY * k));
+  }
+  /** Two fingers on the sky are ours: stop the browser from scrolling or zooming the page with them
+   * (pointer events alone cannot, because the sky lets one finger scroll the page vertically). */
+  function onTouch(e: TouchEvent): void {
+    if (e.touches.length >= 2 && !pageZoomed && e.cancelable) e.preventDefault();
+  }
+
+  function command(kind: 'in' | 'out' | 'fit'): void {
+    const cx = stage.x + stage.w / 2;
+    const cy = stage.y + stage.h / 2;
+    if (kind === 'fit') {
+      userMoved = false;
+      frame(app.scene);
+      if (app.reducedMotion) Object.assign(cam, target);
+      wake();
+      return;
+    }
+    zoomAt(cx, cy, target.zoom * (kind === 'in' ? 1.6 : 1 / 1.6));
   }
 
   $effect(() => {
@@ -1331,9 +1486,16 @@
       sceneKey = scene.key;
       drawStart = now;
       measureStage();
-      if (!userMoved || scene.focus.length) {
+      // New stars to look at (new picks, a changed sky, another view): frame them. The same stars
+      // with another pick selected: leave the camera where the user put it, only bringing the
+      // selected pick and its reasons back into view if they are off the band.
+      const key = scene.focus.join(',');
+      if (key !== focusKey || !userMoved) {
+        focusKey = key;
         userMoved = false;
         frame(scene);
+      } else if (scene.selected !== null) {
+        keepInView([scene.selected, ...scene.lines.map((l) => l.from)]);
       }
     }
     // A new game in your sky: a soft violet ring where it lit up.
@@ -1363,6 +1525,17 @@
     if (scene.closeness && !ripple && !falls.length) startRipple(now - 5000);
     if (!scene.closeness) ripple = null;
     wake();
+  });
+
+  // Place a newly opened inspect card at once (reduced motion has no idle loop to do it).
+  $effect(() => {
+    if (app.inspect !== null) requestAnimationFrame(() => wake());
+  });
+
+  // The zoom buttons.
+  $effect(() => {
+    const c = app.skyCommand;
+    if (c) command(c.kind);
   });
 
   $effect(() => {
@@ -1419,7 +1592,22 @@
     const onKey = (e: KeyboardEvent) => {
       sfx.unlock();
       if (falls.length && (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter')) finishFall(performance.now());
+      // +, − and 0 move the sky's camera, unless you are typing.
+      const t = e.target as HTMLElement | null;
+      const typing = !!t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+      if (typing || e.ctrlKey || e.metaKey || e.altKey || !document.querySelector('[data-sky-controls]')) return;
+      const kind = e.key === '+' || e.key === '=' ? 'in' : e.key === '-' || e.key === '_' ? 'out' : e.key === '0' ? 'fit' : null;
+      if (kind) {
+        e.preventDefault();
+        command(kind);
+      }
     };
+    const vv = window.visualViewport;
+    const onViewport = () => {
+      pageZoomed = !!vv && vv.scale > 1.02;
+      if (pageZoomed) pinch = null;
+    };
+    onViewport();
     const onFirst = () => sfx.unlock();
     // The canvas is fixed to the window, but on a phone the sky's band scrolls with the page.
     // Measuring it only on resize left a star chosen while scrolled down centred on where the band
@@ -1440,10 +1628,28 @@
     window.addEventListener('pointerdown', onFirst, { capture: true });
     document.addEventListener('visibilitychange', onVisible);
     canvas.addEventListener('wheel', onWheel, { passive: false });
+    const surfaces: HTMLElement[] = [canvas, markers];
+    for (const el of surfaces) {
+      el.addEventListener('touchstart', onTouch, { passive: false });
+      el.addEventListener('touchmove', onTouch, { passive: false });
+    }
+    // Pointer events from the pick markers bubble up to their layer: a pinch that starts on a
+    // marker still pinches the sky (the canvas has its own handlers in the markup).
+    markers.addEventListener('pointerdown', onPointerDown);
+    markers.addEventListener('pointermove', onPointerMove);
+    markers.addEventListener('pointerup', onPointerUp);
+    markers.addEventListener('pointercancel', onPointerCancel);
+    // Safari's own pinch-zoom of the page, which preventDefault on touches does not always stop.
+    const onGesture = (e: Event) => {
+      if (!pageZoomed) e.preventDefault();
+    };
+    canvas.addEventListener('gesturestart', onGesture);
+    vv?.addEventListener('resize', onViewport);
     document.fonts?.ready.then(() => wake());
     return () => {
       ro.disconnect();
       window.removeEventListener('scroll', onScroll);
+      vv?.removeEventListener('resize', onViewport);
       window.removeEventListener('resize', resize);
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('pointerdown', onFirst, { capture: true });
@@ -1457,11 +1663,13 @@
 <canvas
   bind:this={canvas}
   class="atlas"
+  class:page-zoomed={pageZoomed}
   aria-hidden="true"
   onpointerdown={onPointerDown}
   onpointermove={onPointerMove}
   onpointerup={onPointerUp}
-  onpointercancel={() => (drag = null)}
+  onpointercancel={onPointerCancel}
+  ondblclick={onDoubleClick}
   onpointerleave={() => {
     hovered = null;
     tooltip = null;
@@ -1512,6 +1720,10 @@
       touch-action: pan-y;
     }
   }
+  /* While the page is pinch-zoomed, a pinch on the sky zooms the page back out. */
+  .atlas.page-zoomed {
+    touch-action: manipulation;
+  }
   .impact {
     position: fixed;
     inset: 0;
@@ -1526,6 +1738,7 @@
   }
   .marker {
     position: absolute;
+    touch-action: pan-y;
     left: 0;
     top: 0;
     width: 24px;
