@@ -4,6 +4,7 @@
    * tier and the one reason that carried it most ("Because you love Rust and Arma 3"). Rows are
    * dealt in as each card lands. On a phone a tap opens the pick's sheet; beside the sky it selects.
    */
+  import { untrack } from 'svelte';
   import { PIPS, rankLabel, rankName, SUITS, suitOf } from '../cards';
   import { list } from '../format';
   import { describe as filterWords, hasFilters } from '../query';
@@ -20,6 +21,20 @@
   const n = $derived(result?.picks.length ?? 0);
   const firstVisible = $derived(n - app.landed);
   const suits = $derived(result ? result.explanations.map((e) => suitOf(e.attributions)) : []);
+
+  // On a phone the hand waits out the show, then its cards are dealt in one after another.
+  let arrive = $state(false);
+  let wasShow = false;
+  $effect(() => {
+    const showing = app.show;
+    untrack(() => {
+      if (wasShow && !showing && !app.wide) {
+        arrive = true;
+        setTimeout(() => (arrive = false), 1400);
+      }
+      wasShow = showing;
+    });
+  });
 
   /** The games that carried a pick: the biggest positive share, and the next if it is close. */
   function because(t: number): string {
@@ -54,19 +69,15 @@
   <section class="hand" aria-labelledby="hand-title">
     <div class="head">
       <h2 id="hand-title" class="sr-only">Your hand</h2>
-      {#if app.falling}
-        <button class="btn ghost skip" onclick={() => app.skipFall++}>Skip</button>
-      {:else}
-        <span class="count">{n} cards</span>
-      {/if}
+      <span class="count">{n} cards</span>
     </div>
     <div role="region" aria-label="Your picks">
-      <ol>
+      <ol class:arrive>
         {#each result.picks as p, t (p)}
           {@const c = closeness?.[p] ?? 0}
           {@const suit = suits[t] ?? 'hearts'}
           {#if t >= firstVisible}
-            <li class:landing={app.falling}>
+            <li class:landing={app.falling} style:--i={t}>
               <button
                 id={`pick-${t}`}
                 class="row"
@@ -134,9 +145,6 @@
     font-size: var(--text-xs);
     color: var(--muted);
   }
-  .skip {
-    padding: 4px 10px;
-  }
   ol {
     list-style: none;
     margin: 0;
@@ -147,6 +155,9 @@
   }
   li.landing {
     animation: dealt 560ms var(--ease-pop);
+  }
+  .arrive li {
+    animation: dealt 520ms var(--ease-pop) calc(var(--i) * 55ms) backwards;
   }
   @keyframes dealt {
     0% {

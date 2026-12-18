@@ -23,6 +23,10 @@ async function dealt(page: Page): Promise<void> {
   if (await skip.isVisible()) await skip.click();
   await expect(picks(page)).toHaveCount(10, { timeout: 15_000 });
   await expect(skip).toBeHidden();
+  // A phone turns the Ace's card over in its sheet once the show is over: close it.
+  await expect(page.locator('#pick-detail')).toBeVisible({ timeout: 8_000 });
+  const close = page.getByRole('button', { name: 'Close the pick' });
+  if (await close.count()) await close.click();
 }
 
 test.describe('by day', () => {
@@ -36,8 +40,8 @@ test.describe('by day', () => {
     await page.getByRole('button', { name: /Survival crews/ }).click();
     await page.getByRole('button', { name: 'Skip' }).click();
     await expect(picks(page)).toHaveCount(10);
-    if (isMobile) await picks(page).first().click();
-    await expect(page.getByRole('heading', { name: 'Because you love' })).toBeVisible();
+    // A phone opens the Ace's sheet by itself.
+    await expect(page.getByRole('heading', { name: 'Because you love' })).toBeVisible({ timeout: 8_000 });
     await axe(page);
     if (isMobile) await page.getByRole('button', { name: 'Close the pick' }).click();
     await page.getByRole('tab', { name: /^Your sky/ }).click();
@@ -81,7 +85,7 @@ test.describe('at night', () => {
   test('no WCAG 2.1 AA violations at night either, the open sheet included', async ({ page, isMobile }) => {
     await dealt(page);
     if (isMobile) await picks(page).first().click();
-    await expect(page.getByRole('heading', { name: 'Because you love' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Because you love' })).toBeVisible({ timeout: 8_000 });
     await axe(page);
     if (isMobile) await page.getByRole('button', { name: 'Close the pick' }).click();
     await page.getByRole('tab', { name: /^Your sky/ }).click();
@@ -154,5 +158,43 @@ test.describe('on a phone', () => {
     await page.goBack();
     await expect(page.locator('#pick-detail')).toBeHidden();
     await expect(picks(page)).toHaveCount(10);
+  });
+});
+
+test('the deal has the stage: the sky takes the screen, then the hand comes back', async ({ page, isMobile }) => {
+  await page.goto('./');
+  const preset = page.getByRole('button', { name: /Survival crews/ });
+  await expect(preset).toBeEnabled({ timeout: 30_000 });
+  await preset.click();
+  await expect(page.getByRole('button', { name: 'Skip' })).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('.discover.show')).toHaveCount(1);
+  if (isMobile) {
+    // The band fills the screen below the header while the cards fall.
+    const band = (await page.locator('.stage[data-stage]').boundingBox())!;
+    expect(band.height).toBeGreaterThan(page.viewportSize()!.height * 0.7);
+  }
+  // Skip ends the show at once.
+  await page.getByRole('button', { name: 'Skip' }).click();
+  await expect(page.locator('.discover.show')).toHaveCount(0);
+  await expect(picks(page).first()).toBeVisible();
+  if (isMobile) {
+    await expect(page.locator('#pick-detail')).toBeVisible({ timeout: 4_000 });
+    await expect(page.locator('#pick-detail')).toContainText('Pick 1 of 10');
+  }
+});
+
+test.describe('the show by day', () => {
+  test.use({ colorScheme: 'light' });
+
+  test('the window opens to the whole page for the deal and closes after it', async ({ page }) => {
+    await page.goto('./');
+    const preset = page.getByRole('button', { name: /Survival crews/ });
+    await expect(preset).toBeEnabled({ timeout: 30_000 });
+    await preset.click();
+    await expect(page.getByRole('button', { name: 'Skip' })).toBeVisible({ timeout: 10_000 });
+    const clip = () => page.evaluate(() => getComputedStyle(document.querySelector('.atlas')!).clipPath);
+    await expect.poll(clip).toMatch(/^inset\(0px( 0px)*( round 0px)?\)$/);
+    await page.getByRole('button', { name: 'Skip' }).click();
+    await expect.poll(clip).toMatch(/round 18px\)$/);
   });
 });

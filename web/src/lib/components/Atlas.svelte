@@ -226,7 +226,8 @@
     // narrowed, while the markers' layer is always the viewport.
     for (const layer of [canvas, markers]) {
       let clip = '';
-      if (light && !el) clip = 'inset(0 0 100% 0)';
+      if (light && app.show) clip = 'inset(0px 0px 0px 0px round 0px)';
+      else if (light && !el) clip = 'inset(0 0 100% 0)';
       else if (light) {
         const top = Math.max(stage.y, headerBottom);
         const right = Math.max(0, layer.clientWidth - stage.x - stage.w);
@@ -1511,6 +1512,7 @@
     const cx = stage.x + stage.w / 2;
     const cy = stage.y + stage.h / 2;
     if (kind === 'fit') {
+      measureStage();
       userMoved = false;
       frame(app.scene);
       if (app.reducedMotion) Object.assign(cam, target);
@@ -1618,6 +1620,24 @@
       phases = new Float32Array(games.length).map((_, i) => ((i * 2654435761) % 1000) / 159.15);
     }
     wake();
+  });
+
+  // The house lights: by day the window opens to the whole page for the deal and closes after it.
+  let framing = 0;
+  $effect(() => {
+    void app.show;
+    if (!canvas) return;
+    canvas.classList.add('framing');
+    markers.classList.add('framing');
+    clearTimeout(framing);
+    framing = window.setTimeout(() => {
+      canvas.classList.remove('framing');
+      markers.classList.remove('framing');
+    }, 700);
+    requestAnimationFrame(() => {
+      measureStage();
+      wake();
+    });
   });
 
   // A new theme, view or band: frame the window again once the page has its new shape.
@@ -1783,6 +1803,17 @@
   /* While the page is pinch-zoomed, a pinch on the sky zooms the page back out. */
   .atlas.page-zoomed {
     touch-action: manipulation;
+  }
+  /* Only while the window opens or closes: a scroll must move the window with the band at once. */
+  .atlas:global(.framing),
+  .markers:global(.framing) {
+    transition: clip-path 600ms var(--ease-out);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .atlas:global(.framing),
+    .markers:global(.framing) {
+      transition: none;
+    }
   }
   .impact {
     position: fixed;

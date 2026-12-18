@@ -193,6 +193,7 @@ back out.
 | Recolour | after the Ace lands, every star takes its closeness colour, rippling out from your stars | instant |
 | Reasons | lines draw in, then light travels from your game to the pick | appear; no particles |
 | Panels | rows are dealt in; the pick card turns over into place and its tier is stamped on | none |
+| The show (ADR-0024) | from Find until 2.6 s after the last card lands, the deal has the stage: on a phone the band takes the screen below the header; by day the night window opens to the whole page (600 ms) and closes after; Skip sits on the sky; then the hand is dealt in card by card and, on a phone, the Ace's card turns over in its sheet | no show: cards in place, the sheet opens |
 
 The loop runs at full rate only while something moves and idles at about 20 fps for the twinkle;
 it stops when the tab is hidden.
@@ -210,7 +211,7 @@ click or key; mute and volume are remembered.
 - Every star a card lands on has a keyboard button; the hand is the full alternative to the sky.
 - Focus ring 2 px crimson text colour, offset 2 px (crimson on bone).
 - Colour never carries meaning alone: tiers and suits are named, negative contributions have a minus sign.
-- The deal can be skipped with Esc, Space, Enter, a click or the Skip button.
+- The deal can be skipped with Esc, Space, Enter, a click or the Skip button on the sky.
 - Target: axe 0 violations on every view, the settings dialog and the open pick sheet, in both
   themes (NFR-09, FR-22).
 - The tabs are a tablist with arrow keys; the sheet is a labelled, non-modal dialog that returns focus.

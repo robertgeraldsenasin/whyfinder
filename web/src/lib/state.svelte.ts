@@ -86,6 +86,9 @@ class AppState {
   /** How many picks have landed in the current starfall (all of them when it is over). */
   landed = $state(0);
   falling = $state(false);
+  /** The deal has the stage (ADR-0024): from "Find" until the Ace's confetti has fallen, the sky takes
+   * the screen on a phone, and by day its window opens to the whole page. */
+  show = $state(false);
   /** Ask the atlas to finish the starfall at once. */
   skipFall = $state(0);
   /** Ask the atlas to move its camera (the sky's zoom buttons); `seq` makes each press new. */

@@ -19,6 +19,8 @@ const picks = (page: Page) => page.getByRole('region', { name: 'Your picks' }).g
 async function detail(page: Page): Promise<void> {
   await expect(picks(page).first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('button', { name: 'Skip' })).toBeHidden({ timeout: 15_000 });
+  // On a phone the Ace's sheet opens by itself once the show is over.
+  await page.locator('#pick-detail').waitFor({ timeout: 6_000 }).catch(() => undefined);
   if (!(await page.locator('#pick-detail').count())) {
     await page.getByRole('region', { name: 'Your picks' }).locator('button[aria-pressed="true"]').click();
   }
@@ -40,7 +42,7 @@ test('search, add three games and watch ten explained picks fall', async ({ page
   // The hand: dealt Ace to 10, each card's suit naming the part of the model that carried it.
   await expect(picks(page).first()).toHaveAccessibleName(/^Ace of (hearts|clubs):/);
   await expect(picks(page).nth(9)).toHaveAccessibleName(/^10 of (hearts|clubs):/);
-  await expect(page.getByText('Hearts: mostly players in common')).toBeVisible();
+  await expect(page.getByText('Hearts: mostly players in common')).toBeVisible({ timeout: 15_000 });
   await detail(page);
   await expect(page.getByText(/carried this pick, \d+% of the score/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Because you love' })).toBeVisible();
@@ -67,7 +69,7 @@ test('a preset sky flags picks kept for variety and shows what players say', asy
   await ready(page);
   await page.getByRole('button', { name: /Roguelike runs/ }).click();
   await expect(picks(page)).toHaveCount(10, { timeout: 15_000 });
-  await expect(page.getByText(/picked for variety/).first()).toBeVisible();
+  await expect(page.getByText(/picked for variety/).first()).toBeVisible({ timeout: 15_000 });
   await detail(page);
   await expect(page.getByRole('heading', { name: /^(Players who also played .+ say|What players say)$/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: /^(Both communities talk about|Players talk about)$/ })).toBeVisible();

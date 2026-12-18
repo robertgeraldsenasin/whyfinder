@@ -67,12 +67,63 @@
     const news = [app.result, app.asked, app.asking];
     if (news.some(Boolean)) untrack(() => tab !== 'map' && (tab = 'hand'));
   });
-  // The pick's sheet closes when a new hand is dealt or the layout goes side by side.
+  // The pick's sheet closes when a new hand is dealt or the layout goes side by side; on a phone
+  // the new Ace's card turns over in it once the show is over, as it does beside the sky.
+  let ace = $state(false);
   $effect(() => {
     void app.result;
     void app.wide;
-    untrack(() => (sheet = false));
+    untrack(() => {
+      sheet = false;
+      ace = !!app.result?.picks.length && !app.wide;
+    });
   });
+  $effect(() => {
+    if (!ace || app.show || !landedAll || app.wide || app.view !== 'discover') return;
+    const t = setTimeout(() => {
+      ace = false;
+      sheet = true;
+    }, ACE_DELAY);
+    return () => clearTimeout(t);
+  });
+
+  // The show (ADR-0024): from Find until the Ace's confetti has fallen, the deal has the stage. On a
+  // phone the sky takes the screen below the header; by day its window opens to the whole page.
+  // Skip ends it at once; with reduced motion there is no show, and the cards appear in place.
+  const SHOW_TAIL = 2600;
+  const ACE_DELAY = 650;
+  let tail = 0;
+  let showTop = $state(0);
+  $effect(() => {
+    const busy = !app.reducedMotion && (app.running || app.falling);
+    untrack(() => {
+      clearTimeout(tail);
+      if (busy && !app.show) {
+        if (!app.wide) window.scrollTo({ top: 0, behavior: 'instant' });
+        showTop = Math.max(0, Math.round(document.querySelector('header')?.getBoundingClientRect().bottom ?? 0));
+        app.show = true;
+      } else if (!busy && app.show) tail = window.setTimeout(endShow, SHOW_TAIL);
+    });
+  });
+  let skips = app.skipFall;
+  $effect(() => {
+    if (app.skipFall === skips) return;
+    skips = app.skipFall;
+    untrack(() => {
+      clearTimeout(tail);
+      if (app.show) endShow();
+    });
+  });
+  $effect(() => () => {
+    clearTimeout(tail);
+    app.show = false;
+  });
+
+  function endShow(): void {
+    app.show = false;
+    // The band is back to its size: frame the picks in it again.
+    requestAnimationFrame(() => requestAnimationFrame(() => (app.skyCommand = { kind: 'fit', seq: (app.skyCommand?.seq ?? 0) + 1 })));
+  }
 
   function choose(next: Tab): void {
     if (next === tab) return;
@@ -193,7 +244,14 @@
     </div>
   </div>
 {:else}
-  <div class="discover" class:wide={app.wide} class:has-detail={!!result && app.wide} class:map={shown === 'map'}>
+  <div
+    class="discover"
+    class:wide={app.wide}
+    class:has-detail={!!result && app.wide}
+    class:map={shown === 'map'}
+    class:show={app.show}
+    style:--show-top={`${showTop}px`}
+  >
     <div class="command">
       <div class="omni-wrap"><OmniBox /></div>
       <button class="btn primary find" class:quiet={!canFind && !!app.result} disabled={!canFind} onclick={find}>{findLabel}</button>
@@ -218,6 +276,9 @@
 
     <div class="stage night" class:big={shown === 'map'} data-stage>
       <SkyControls />
+      {#if app.falling}
+        <button class="btn primary skip" onclick={() => app.skipFall++}>Skip</button>
+      {/if}
       {#if !result && !app.running && shown !== 'map'}
         <p class="hint">
           {app.history.length === 1 ? 'One star in your sky. Add two or three more for a sharper hand, or find your next game now.' : 'Your cast is ready. Press Find my next game and ten cards are dealt.'}
@@ -560,6 +621,32 @@
   .stage.big {
     height: max(62dvh, 300px);
   }
+  /* The show on a phone: the sky takes the screen below the header while the cards are dealt, and
+     everything else waits, in place, for the band to come back. */
+  .discover.show:not(.wide) .stage {
+    position: fixed;
+    z-index: 4;
+    left: var(--space-3);
+    right: var(--space-3);
+    top: calc(var(--show-top) + var(--space-2));
+    bottom: var(--space-3);
+    height: auto;
+    margin: 0;
+    transition: none;
+  }
+  .discover.show:not(.wide) > :not(.stage) {
+    visibility: hidden;
+  }
+  .skip {
+    position: absolute;
+    z-index: 3;
+    left: 50%;
+    bottom: var(--space-4);
+    transform: translateX(-50%);
+    padding: 9px 22px 7px;
+    pointer-events: auto;
+    animation: rise var(--dur-mid) var(--ease-out);
+  }
   .hint {
     margin: 0 var(--space-3) var(--space-3);
     max-width: 46ch;
@@ -649,6 +736,10 @@
     scrollbar-width: thin;
     scrollbar-color: var(--line) transparent;
     padding: 2px 8px var(--space-2) 2px;
+  }
+  /* By day the night takes the page for the deal: what you read beside the sky keeps its paper. */
+  :global([data-theme='light']) .wide :is(.command, .tabs, .left) {
+    background: var(--bg);
   }
   .wide .right {
     grid-area: right;
