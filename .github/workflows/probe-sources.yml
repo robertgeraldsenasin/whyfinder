@@ -1,0 +1,70 @@
+# Temporary: looks at the new data sources (formats, sizes, licences). Removed before merge.
+name: probe-sources
+on:
+  push:
+    branches: [feat/111-kaggle-catalogue]
+    paths: [.github/workflows/probe-sources.yml]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Kaggle metadata
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          set -x
+          for ds in antonkozyriev/game-recommendations-on-steam fronkongames/steam-games-dataset; do
+            curl -sS -H "Authorization: Bearer $KAGGLE_API_TOKEN" "https://www.kaggle.com/api/v1/datasets/view/$ds" | python3 -c "import json,sys; d=json.load(sys.stdin); print({k: d.get(k) for k in ['ref','title','licenseName','lastUpdated','totalBytes','currentVersionNumber','usabilityRating']})" || true
+            curl -sS -H "Authorization: Bearer $KAGGLE_API_TOKEN" "https://www.kaggle.com/api/v1/datasets/list/$ds" | head -c 2000; echo
+          done
+      - name: Kaggle download (bearer)
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          mkdir -p k && cd k
+          curl -sS -L -w "%{http_code} %{size_download}\n" -H "Authorization: Bearer $KAGGLE_API_TOKEN" -o recs.zip "https://www.kaggle.com/api/v1/datasets/download/antonkozyriev/game-recommendations-on-steam" || true
+          ls -la; unzip -l recs.zip || head -c 500 recs.zip
+          unzip -q recs.zip || true
+          ls -la
+          for f in *.csv; do echo "== $f"; head -3 "$f"; done
+          wc -l recommendations.csv users.csv games.csv || true
+          head -c 1500 games_metadata.json || true; echo
+          sha256sum * | head
+          python3 - <<'PY'
+          import csv, collections
+          dates = collections.Counter(); n = 0; rec = 0
+          with open('recommendations.csv') as f:
+              r = csv.DictReader(f)
+              for row in r:
+                  n += 1; dates[row['date'][:4]] += 1; rec += row['is_recommended'] == 'true'
+          print('rows', n, 'recommended', rec)
+          print(sorted(dates.items()))
+          PY
+      - name: FronkonGames on Hugging Face
+        run: |
+          curl -sS https://huggingface.co/api/datasets/FronkonGames/steam-games-dataset | python3 -c "import json,sys; d=json.load(sys.stdin); print(d.get('lastModified'), d.get('cardData',{}).get('license')); [print(s['rfilename']) for s in d.get('siblings',[])]"
+          curl -sS "https://huggingface.co/api/datasets/FronkonGames/steam-games-dataset/parquet" | head -c 800; echo
+      - name: FronkonGames on Kaggle
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          mkdir -p f && cd f
+          curl -sS -L -w "%{http_code} %{size_download}\n" -H "Authorization: Bearer $KAGGLE_API_TOKEN" -o fg.zip "https://www.kaggle.com/api/v1/datasets/download/fronkongames/steam-games-dataset" || true
+          unzip -l fg.zip || true
+          unzip -q fg.zip || true
+          ls -la
+          python3 - <<'PY'
+          import json, glob, collections
+          for f in glob.glob('*.json'):
+              d = json.load(open(f))
+              print(f, len(d))
+              k, v = next(iter(d.items()))
+              print(k, {kk: (str(vv)[:150]) for kk, vv in v.items()})
+              years = collections.Counter(str(x.get('release_date', ''))[-4:] for x in d.values())
+              print(sorted(years.items())[-8:])
+          for f in glob.glob('*.csv'):
+              print(f); print(open(f).read(1500))
+          PY
