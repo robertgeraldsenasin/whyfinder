@@ -38,11 +38,12 @@ jobs:
           enable-cache: true
       - name: Install
         run: uv sync --frozen
-      - name: Fetch the pinned CI subsample (data-ci-v1)
+      - name: Fetch the pinned CI subsample (the release named in data/ci-release)
         run: |
-          gh release download data-ci-v1 --repo "$GITHUB_REPOSITORY" --pattern 'data-ci-v1.tar.gz' --pattern SHA256SUMS --dir /tmp/ci
-          (cd /tmp/ci && grep ' data-ci-v1.tar.gz$' SHA256SUMS | sha256sum --check -)
-          mkdir -p data && tar -xzf /tmp/ci/data-ci-v1.tar.gz -C data
+          rel=$(cat data/ci-release)
+          gh release download "$rel" --repo "$GITHUB_REPOSITORY" --pattern "$rel.tar.gz" --pattern SHA256SUMS --dir /tmp/ci
+          (cd /tmp/ci && grep " $rel.tar.gz\$" SHA256SUMS | sha256sum --check -)
+          mkdir -p data && tar -xzf "/tmp/ci/$rel.tar.gz" -C data
           ls -la data/ci
       - name: Evaluate this PR (head)
         run: uv run whyfinder eval --data data/ci --split valid --gate --out /tmp/head.json

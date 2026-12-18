@@ -69,7 +69,18 @@ export function coplayNeighbours(S: Float64Array, n: number, perGame: number): n
 
 export function buildGraph(games: SliceGame[], S: Float64Array, params: Params): Graph {
   const n = games.length;
-  const { tagsPerGame, coplayPerGame, weights } = params;
+  const coplay = coplayNeighbours(S, n, params.coplayPerGame).map((nbs, i) => nbs.map((j) => [j, S[i * n + j]] as [number, number]));
+  return buildGraphFromCoplay(games, coplay, params);
+}
+
+/**
+ * The same graph from each game's chosen co-play neighbours and their cosines (the served
+ * catalogue's graph.bin, ADR-0022). Twin of build_graph_from_coplay in src/whyfinder/graph/build.py.
+ */
+export function buildGraphFromCoplay(games: SliceGame[], coplay: [number, number][][], params: Params): Graph {
+  const n = games.length;
+  if (coplay.length !== n) throw new Error(`need co-play neighbours for ${n} games, got ${coplay.length}`);
+  const { tagsPerGame, weights } = params;
   const idf = tagIdf(games, tagsPerGame);
   const developers = unique(games.map((g) => g.developer).filter((d): d is string => !!d)).sort(byCodePoint);
   const publishers = unique(games.map((g) => g.publisher).filter((p): p is string => !!p)).sort(byCodePoint);
@@ -100,8 +111,8 @@ export function buildGraph(games: SliceGame[], S: Float64Array, params: Params):
     if (g.developer) add(i, devNode.get(g.developer)!, weights.developer);
     if (g.publisher) add(i, pubNode.get(g.publisher)!, weights.publisher);
   });
-  coplayNeighbours(S, n, coplayPerGame).forEach((nbs, i) => {
-    for (const j of nbs) add(i, j, weights.coplay * S[i * n + j]);
+  coplay.forEach((nbs, i) => {
+    for (const [j, cos] of nbs) add(i, j, weights.coplay * cos);
   });
 
   const adjacency: [number, number][][] = kinds.map(() => []);

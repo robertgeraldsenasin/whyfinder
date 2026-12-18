@@ -23,12 +23,13 @@ jobs:
       - run: uv sync --frozen --group dev
       - name: Dependency audit
         run: uvx pip-audit --strict || true   # becomes blocking in M1
-      - name: Fetch the pinned CI subsample (data-ci-v1)
+      - name: Fetch the pinned CI subsample (the release named in data/ci-release)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download data-ci-v1 --repo "$GITHUB_REPOSITORY" --pattern 'data-ci-v1.tar.gz' --dir /tmp/ci
-          mkdir -p data && tar -xzf /tmp/ci/data-ci-v1.tar.gz -C data
+          rel=$(cat data/ci-release)
+          gh release download "$rel" --repo "$GITHUB_REPOSITORY" --pattern "$rel.tar.gz" --dir /tmp/ci
+          mkdir -p data && tar -xzf "/tmp/ci/$rel.tar.gz" -C data
       - name: Validation report (every model, full item cap)
         run: |
           uv run whyfinder eval --data data/ci --split valid --out eval-valid.json | tee -a "$GITHUB_STEP_SUMMARY"

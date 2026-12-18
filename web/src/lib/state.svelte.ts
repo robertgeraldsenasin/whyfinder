@@ -1,9 +1,10 @@
 /** App state (Svelte 5 runes). One instance, imported by every view. */
+import { type CatalogueFile, expandGames } from '../engine/catalogue';
 import type { Explained } from '../engine/engine';
-import type { Progress, ReadyInfo } from '../engine/protocol';
+import type { AskResult, Progress, ReadyInfo } from '../engine/protocol';
 import type { ModelFile, Slice } from '../engine/types';
 import { EngineClient } from './engine-client';
-import { apiBase } from './api';
+import { apiBase, askRemote } from './api';
 import type { Evidence } from './evidence';
 import { allowedMask, type Filters, merge, NO_FILTERS, parseQuery } from './query';
 import { settings } from './settings.svelte';
@@ -65,6 +66,8 @@ class AppState {
   reducedMotion = $state(false);
   slice = $state.raw<Slice | null>(null);
   model = $state.raw<ModelFile | null>(null);
+  /** The served catalogue's manifest (ADR-0022), or null when the slice serves. */
+  catalogue = $state.raw<CatalogueFile | null>(null);
   ready = $state.raw<ReadyInfo | null>(null);
   progress = $state.raw<Progress | null>(null);
   error = $state<string | null>(null);
@@ -88,6 +91,11 @@ class AppState {
   evidence = $state.raw<Evidence | null>(null);
   /** A running API to ask for its own sentences (`?api=`, live mode); null in the static demo. */
   api = $state<string | null>(null);
+  /** The ask box's answer (ADR-0023), and whether one is on its way. */
+  asked = $state.raw<AskResult | null>(null);
+  asking = $state(false);
+  /** The hosted API the ask box tries first (set at build time), before answering in the browser. */
+  askApi: string | null = (import.meta.env.VITE_WHYFINDER_API as string | undefined)?.replace(/\/+$/, '') || null;
   /** Filters from a described query (FR-18, FR-23) and the words it could not place. */
   filters = $state.raw<Filters>(NO_FILTERS);
   unresolved = $state.raw<string[]>([]);
@@ -114,6 +122,45 @@ class AppState {
     return { added, filters: q.filters.tags.length + (q.filters.maxPrice !== null ? 1 : 0) + (q.filters.yearMin !== null || q.filters.yearMax !== null ? 1 : 0) };
   }
 
+  /** Ask in your own words (ADR-0023): the hosted API when there is one (BM25 + LSA, and maybe a
+   * model's wording, checked), otherwise, or if it does not answer, BM25 in the browser. Both fuse
+   * the words with the taste of your sky. */
+  async ask(question: string): Promise<void> {
+    if (!this.client || !question.trim()) return;
+    this.asking = true;
+    const games = this.slice?.games ?? [];
+    const allowed = allowedMask(games, this.filters);
+    const history: [number, number][] = this.history.map((h) => [h.index, h.hours]);
+    const api = this.api ?? this.askApi;
+    try {
+      if (api) {
+        try {
+          const index = new Map(games.map((g, i) => [g.id, i]));
+          const r = await askRemote(api, question, this.history.map((h) => String(games[h.index].id)));
+          const picks = r.picks
+            .filter((p) => index.has(Number(p.game_id)))
+            .map((p) => ({
+              game: index.get(Number(p.game_id))!,
+              sentence: p.sentence,
+              matches: p.matched.map((m) => ({ term: m.term, fields: m.fields })),
+              reasons: p.reasons.filter((x) => index.has(Number(x.game_id))).map((x) => [index.get(Number(x.game_id))!, x.share] as [number, number]),
+              isNew: p.newer_than_play_data,
+              writtenBy: p.written_by,
+            }));
+          this.asked = { question, picks, retrieval: r.retrieval, where: 'api' };
+          return;
+        } catch {
+          // Asleep, down or unreachable: answer here instead.
+        }
+      }
+      this.asked = await this.client.ask(question, history, allowed);
+    } catch (error) {
+      this.error = error instanceof Error ? error.message : String(error);
+    } finally {
+      this.asking = false;
+    }
+  }
+
   removeFilter(kind: 'tag' | 'price' | 'year', tag?: string): void {
     const f = this.filters;
     if (kind === 'tag') this.filters = { ...f, tags: f.tags.filter((t) => t !== tag) };
@@ -135,16 +182,30 @@ class AppState {
     settings.load();
     this.api = apiBase(location.search);
     try {
-      const [slice, model] = await Promise.all([
+      const catalogueBase = `${base}data/catalogue/`;
+      const [slice, model, catalogue] = await Promise.all([
         fetch(`${base}data/demo-slice.json`).then((r) => r.json() as Promise<Slice>),
         fetch(`${base}data/model.json`).then((r) => r.json() as Promise<ModelFile>),
+        // The served catalogue (ADR-0022) is optional: without it the slice serves, as before.
+        fetch(`${catalogueBase}catalogue.json`)
+          .then((r) => (r.ok && (r.headers.get('content-type') ?? '').includes('json') ? (r.json() as Promise<CatalogueFile>) : null))
+          .catch(() => null),
       ]);
-      this.slice = slice;
-      this.model = model;
-      this.beta = model.params.beta;
-      this.theta = model.params.theta;
+      this.catalogue = catalogue;
+      // Every index in the app is an index into the games served: the catalogue's when there is one.
+      this.slice = catalogue
+        ? { ...slice, source: catalogue.source, split: catalogue.split, users: catalogue.users, games: expandGames(catalogue) }
+        : slice;
+      this.model = catalogue ? { ...model, params: catalogue.params, cB: catalogue.cB, cPi: catalogue.cPi } : model;
+      this.beta = this.model.params.beta;
+      this.theta = this.model.params.theta;
       this.client = new EngineClient();
-      this.ready = await this.client.init(slice, model, (p) => (this.progress = p));
+      this.ready = await this.client.init(
+        slice,
+        model,
+        catalogue ? { file: catalogue, base: new URL(catalogueBase, location.href).href } : null,
+        (p) => (this.progress = p),
+      );
       this.progress = null;
       // Review evidence is optional: the demo works without it.
       fetch(`${base}data/reviews.json`)

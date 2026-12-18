@@ -1,6 +1,6 @@
 /** Promise-based client for the engine worker. */
 import type { Explained } from '../engine/engine';
-import type { Progress, ReadyInfo, Request, Response, Trace } from '../engine/protocol';
+import type { AskResult, CatalogueRef, Progress, ReadyInfo, Request, Response, Trace } from '../engine/protocol';
 import type { ModelFile, Slice } from '../engine/types';
 
 type Pending = { resolve: (r: Response) => void; reject: (e: Error) => void; onProgress?: (p: Progress) => void };
@@ -35,8 +35,8 @@ export class EngineClient {
     });
   }
 
-  async init(slice: Slice, model: ModelFile, onProgress?: (p: Progress) => void): Promise<ReadyInfo> {
-    const r = await this.call({ type: 'init', slice, model }, onProgress);
+  async init(slice: Slice, model: ModelFile, catalogue: CatalogueRef | null, onProgress?: (p: Progress) => void): Promise<ReadyInfo> {
+    const r = await this.call({ type: 'init', slice, model, catalogue }, onProgress);
     if (r.type !== 'ready') throw new Error('unexpected reply');
     return r.info;
   }
@@ -57,6 +57,12 @@ export class EngineClient {
     const r = await this.call({ type: 'neighbours', rows });
     if (r.type !== 'neighbours') throw new Error('unexpected reply');
     return r.rows;
+  }
+
+  async ask(question: string, history: [number, number][], allowed: boolean[] | null, k = 10): Promise<AskResult> {
+    const r = await this.call({ type: 'ask', question, history, allowed, k });
+    if (r.type !== 'asked') throw new Error('unexpected reply');
+    return r.result;
   }
 
   async verify(onProgress?: (p: Progress) => void) {

@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from whyfinder.core.rows import Rows
+
 
 def confidence(hours: np.ndarray, alpha: float, eps: float) -> np.ndarray:
     """x = 1 + α·log(1 + hours/ε) (same formula as `whyfinder.data.features`, ADR-0004)."""
@@ -66,7 +68,7 @@ def top_k_rows(W: np.ndarray, k: int) -> np.ndarray:
     return out
 
 
-def score(history: list[tuple[int, float]], M: np.ndarray) -> np.ndarray:
+def score(history: list[tuple[int, float]], M: Rows) -> np.ndarray:
     """s = Σ_j x_j M_j·, summed in history order (the order the browser engine uses too).
 
     `history` is a list of (game index, confidence weight).

@@ -16,17 +16,68 @@ from typing import Any
 import numpy as np
 
 from whyfinder.core.blend import confidence
+from whyfinder.core.blend import score as score_history
+from whyfinder.core.rows import RowMatrix
 from whyfinder.explain.attributions import Contribution, attributions
 from whyfinder.explain.counterfactual import Counterfactual, greedy
 from whyfinder.explain.paths import Path as GraphPath
 from whyfinder.explain.paths import related_by
-from whyfinder.export.model import Model, build_model, model_params
+from whyfinder.export.catalogue import Exported, read_catalogue
+from whyfinder.export.model import Model, build_model, dpp_features, model_params
+from whyfinder.graph.build import GameInfo, Graph, Weights, build_graph_from_coplay
 from whyfinder.params import load_params
+from whyfinder.rag.answer import PickFacts, Wording, answer, shares
+from whyfinder.rag.games import GameIndex, Hit, with_taste
+from whyfinder.rag.games import build as build_games_index
 from whyfinder.rag.reviews import ReviewIndex
 from whyfinder.rag.reviews import build as build_reviews
+from whyfinder.rerank.dpp import SparseVector, tfidf_vectors
 from whyfinder.rerank.pipeline import Recommendation, recommend
 
 MODEL_VERSION = "blend-slice-1"
+CATALOGUE_MODEL_VERSION = "blend-catalogue-1"
+
+
+@dataclass(frozen=True)
+class CatalogueModel:
+    """The served catalogue read back from its files (ADR-0022): the fields the endpoints read from
+    the slice's `Model`, with M, B and Π kept as sparse rows."""
+
+    params: dict[str, Any]
+    games: list[dict[str, Any]]
+    M: RowMatrix
+    B: RowMatrix
+    Pi: RowMatrix
+    graph: Graph
+    vectors: list[SparseVector]
+    c_B: float
+    c_Pi: float
+
+    @property
+    def game_ids(self) -> list[int]:
+        return [int(g["id"]) for g in self.games]
+
+    @classmethod
+    def from_export(cls, e: Exported) -> CatalogueModel:
+        p = e.manifest["params"]
+        beta, c_B, c_Pi = float(p["beta"]), float(e.manifest["cB"]), float(e.manifest["cPi"])
+        n = len(e.games)
+        m = [beta * (b / c_B) + (1.0 - beta) * (pi / c_Pi) for b, pi in zip(e.b, e.pi, strict=True)]
+        infos = [GameInfo(g["tags"], g["developer"], g["publisher"]) for g in e.games]
+        graph = build_graph_from_coplay(
+            infos, e.coplay, weights=Weights(**p["weights"]), tags_per_game=int(p["tagsPerGame"])
+        )
+        return cls(
+            params=p,
+            games=e.games,
+            M=RowMatrix(n, e.cols, m),
+            B=RowMatrix(n, e.cols, e.b),
+            Pi=RowMatrix(n, e.cols, e.pi),
+            graph=graph,
+            vectors=tfidf_vectors(dpp_features(e.games)),
+            c_B=c_B,
+            c_Pi=c_Pi,
+        )
 
 
 @dataclass(frozen=True)
@@ -73,14 +124,21 @@ class ServedModel:
 
     def __init__(
         self,
-        model: Model,
+        model: Model | CatalogueModel,
         *,
         hashes: dict[str, str],
         data_version: str,
         reviews: ReviewIndex | None = None,
         terms: dict[int, list[str]] | None = None,
+        games_index: GameIndex | None = None,
+        descriptions: list[str] | None = None,
     ) -> None:
         self.model = model
+        self.version = (
+            CATALOGUE_MODEL_VERSION if isinstance(model, CatalogueModel) else MODEL_VERSION
+        )
+        self.games_index = games_index
+        self.descriptions = descriptions or []
         self.reviews = reviews
         self.terms = terms or {}
         self.p = model.params
@@ -119,6 +177,58 @@ class ServedModel:
             if int(k) in where
         }
         return cls(model, hashes=hashes, data_version=data_version, reviews=index, terms=terms)
+
+    @classmethod
+    def load_catalogue(
+        cls, directory: Path, params_path: Path, reviews_path: Path | None = None
+    ) -> ServedModel:
+        """Serve the catalogue built offline (ADR-0022), with its ask index (ADR-0023)."""
+        exported = read_catalogue(directory)
+        model = CatalogueModel.from_export(exported)
+        params = load_params(params_path)
+        lsa = params["rag"]["lsa"]
+        bm = params["rag"]["bm25"]
+        index = build_games_index(
+            exported.games,
+            exported.descriptions,
+            dim=int(lsa["dim"]),
+            min_df=int(lsa["min_df"]),
+            k1=float(bm["k1"]),
+            b=float(bm["b"]),
+            seed=int(params["seed"]),
+        )
+        manifest_bytes = (directory / "catalogue.json").read_bytes()
+        hashes = {
+            "catalogue.json": hashlib.sha256(manifest_bytes).hexdigest(),
+            params_path.name: hashlib.sha256(params_path.read_bytes()).hexdigest(),
+        }
+        t1 = exported.manifest.get("split", {}).get("t1", "?")
+        n = len(exported.games)
+        data_version = (
+            f"catalogue v{exported.manifest.get('version', '?')}, {n} games, train split to {t1}"
+        )
+        reviews = terms = None
+        if reviews_path is not None and reviews_path.exists():
+            raw_reviews = reviews_path.read_bytes()
+            hashes[reviews_path.name] = hashlib.sha256(raw_reviews).hexdigest()
+            evidence = json.loads(raw_reviews)["games"]
+            ids = model.game_ids
+            reviews = build_reviews(evidence, ids, params["rag"], seed=int(params["seed"]))
+            where = {gid: i for i, gid in enumerate(ids)}
+            terms = {
+                where[int(k)]: [str(t) for t, _ in g.get("terms", [])]
+                for k, g in evidence.items()
+                if int(k) in where
+            }
+        return cls(
+            model,
+            hashes=hashes,
+            data_version=data_version,
+            reviews=reviews,
+            terms=terms,
+            games_index=index,
+            descriptions=exported.descriptions,
+        )
 
     def aspects(self, pick: int, source: int, limit: int = 4) -> list[str]:
         """What the pick shares with a liked game: common tags (the pick's order), then the words
@@ -228,3 +338,57 @@ class ServedModel:
 
     def node_label(self, node: int | None) -> str:
         return "" if node is None else self.model.graph.names[node]
+
+    def ask(
+        self,
+        question: str,
+        history: list[tuple[int, float]],
+        *,
+        k: int,
+        filters: Filters,
+        wording: Wording | None = None,
+    ) -> list[Asked]:
+        """The ask box (ADR-0023): retrieve games for the question, fuse with the taste of
+        `history`, and write one grounded sentence per pick."""
+        if self.games_index is None:
+            raise LookupError("the ask box needs the served catalogue")
+        allowed = (
+            np.array([filters.passes(g) for g in self.games], dtype=bool)
+            if filters.active
+            else None
+        )
+        hits = {h.game: h for h in self.games_index.search(question, 200, allowed=allowed)}
+        owned = {j for j, _ in history}
+        scores = score_history(history, self.model.M) if history else None
+        ranked = with_taste(list(hits.values()), scores, owned)[:k]
+        out: list[Asked] = []
+        facts: list[PickFacts] = []
+        for pick, _ in ranked:
+            parts = self.contributions(history, pick) if history else []
+            total = float(scores[pick]) if scores is not None else 0.0
+            reasons = shares([(self.title(c.game), c.total) for c in parts], total)
+            new = bool(self.games[pick].get("new"))
+            facts.append(PickFacts(pick, self.title(pick), hits[pick].matches, reasons, new))
+            out.append(Asked(pick, hits[pick], parts, total, "", "template"))
+        titles = [str(g["title"]) for g in self.games]
+        for i, (sentence, how, _) in enumerate(answer(question, facts, titles, wording)):
+            out[i] = Asked(out[i].pick, out[i].hit, out[i].parts, out[i].score, sentence, how)
+        return out
+
+    def description(self, i: int, words: int = 25) -> str | None:
+        """A game's short store description, at most `words` words (NFR-07's limit on quotes)."""
+        text = self.descriptions[i] if i < len(self.descriptions) else ""
+        cut = text.split()
+        if not cut:
+            return None
+        return " ".join(cut[:words]) + ("…" if len(cut) > words else "")
+
+
+@dataclass(frozen=True)
+class Asked:
+    pick: int
+    hit: Hit
+    parts: list[Contribution]
+    score: float
+    sentence: str
+    written_by: str

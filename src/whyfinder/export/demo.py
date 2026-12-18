@@ -147,6 +147,7 @@ def demo_slice(
     iterations: int,
     split: dict[str, Any],
     half_life: float | None = None,
+    source: str = "UCSD McAuley Lab Steam datasets (Version 2 reviews), train split only",
 ) -> dict[str, Any]:
     """Build the slice as a JSON-ready dict."""
     top = top_games(train, n_games)
@@ -178,7 +179,7 @@ def demo_slice(
         )
     return {
         "version": SLICE_VERSION,
-        "source": "UCSD McAuley Lab Steam datasets (Version 2 reviews), train split only",
+        "source": source,
         "split": {"t1": split.get("t1"), "method": split.get("method")},
         "users": n_users,
         "recency": {"half_life_days": half_life},

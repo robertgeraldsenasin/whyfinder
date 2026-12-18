@@ -25,5 +25,7 @@ Architecture decision records in the Hasik format (context, options, decision, c
 | [0019](ADR-0019-api-on-the-demo-slice.md) | The API serves the demo-slice model and ships as an image | Accepted |
 | [0020](ADR-0020-recency-weighted-cooccurrence.md) | Recency-weighted co-occurrence for EASE^R and the co-play edges | Accepted |
 | [0021](ADR-0021-kaggle-catalogue.md) | The Kaggle catalogue: 41M recommendations to 2022, metadata to 2026 | Accepted |
+| [0022](ADR-0022-served-catalogue.md) | The served catalogue: a model built offline, rows fetched on demand | Accepted |
+| [0023](ADR-0023-ask-box.md) | The ask box: retrieval over the catalogue, fused with taste, grounded answers | Accepted |
 
 New ADR: copy [ADR-template.md](ADR-template.md), take the next number, open a PR labelled `type:docs`.

@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-import numpy as np
+from whyfinder.core.rows import Rows
 
 
 @dataclass(frozen=True)
@@ -26,9 +26,9 @@ class Contribution:
 def attributions(
     history: list[tuple[int, float]],
     pick: int,
-    M: np.ndarray,
-    B: np.ndarray,
-    Pi: np.ndarray,
+    M: Rows,
+    B: Rows,
+    Pi: Rows,
     *,
     beta: float,
     c_B: float,
@@ -48,7 +48,7 @@ def attributions(
     return sorted(out, key=lambda c: (-c.total, game_ids[c.game]))
 
 
-def total_in_history_order(history: list[tuple[int, float]], pick: int, M: np.ndarray) -> float:
+def total_in_history_order(history: list[tuple[int, float]], pick: int, M: Rows) -> float:
     """Σ_j x_j·M_ji in history order: equal to the pipeline's score for `pick`."""
     total = 0.0
     for j, x in history:

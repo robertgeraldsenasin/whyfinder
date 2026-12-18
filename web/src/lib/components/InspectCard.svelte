@@ -15,7 +15,11 @@
       </button>
       <p class="title display">{g.title}</p>
       {#if g.developer}<p class="dev">{studio(g.developer)}{g.year ? `, ${g.year}` : ''}</p>{/if}
-      <p class="facts">{price(g.price)}. Reviewed by {int(g.plays)} players in the training data.</p>
+      {#if g.isNew}
+        <p class="facts">{price(g.price)}. Newer than the play data: {int(g.reviews ?? 0)} Steam reviews{g.positive != null ? `, ${Math.round(g.positive * 100)}% positive` : ''}. It reaches you through its tags and studios.</p>
+      {:else}
+        <p class="facts">{price(g.price)}. Recommended by {int(g.plays)} players in the training data.</p>
+      {/if}
       {#if g.tags.length}<p class="tags">{g.tags.slice(0, 5).join(', ')}</p>{/if}
       <button
         class="btn primary"

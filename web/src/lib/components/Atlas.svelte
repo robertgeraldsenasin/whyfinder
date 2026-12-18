@@ -58,6 +58,16 @@
   let last = 0;
   let maxPlays = 1;
   let byPlays: number[] = [];
+  /** How bright each game is: its train players, or for a game newer than the play data, its Steam
+   * reviews scaled by the catalogue's typical players-per-review (ADR-0022). */
+  let weight = new Float64Array(0);
+  /** Each game's place in brightness order, and whether it was drawn last frame (only drawn stars
+   * can be tapped). */
+  let brightRank = new Int32Array(0);
+  let drawn = new Uint8Array(0);
+  /** Level of detail: about 2,500 stars across the whole sky, more as you zoom in, so a phone keeps
+   * up with a catalogue of tens of thousands. Yours, the picks and the lit ones always show. */
+  const starBudget = (zoom: number) => Math.round(2500 * Math.max(1, zoom) ** 2);
   let shake = { x: 0, y: 0 };
 
   // ---------- sprites ----------
@@ -708,12 +718,16 @@
 
     // Game stars.
     ctx.globalCompositeOperation = 'lighter';
+    const budget = starBudget(cam.zoom);
+    drawn.fill(0);
     for (let i = 0; i < games.length; i++) {
       if (owned.has(i) || pickSet.has(i)) continue;
+      if (brightRank[i] >= budget && !(close && close[i] > 0.02) && !((scene.glow?.[i] ?? 0) > 0.01)) continue;
       const g = games[i];
       const [x, y] = toScreen(g.x, g.y);
       if (x < -30 || y < -30 || x > width + 30 || y > height + 30) continue;
-      const pop = Math.sqrt(g.plays / maxPlays);
+      drawn[i] = 1;
+      const pop = Math.sqrt(weight[i] / maxPlays);
       const tw = still ? 1 : 0.8 + 0.2 * Math.sin(time * 0.0016 + phases[i]);
       const neutral = NEUTRAL[(i * 7 + (g.id % 13)) % 4];
       let r = (0.75 + 3.6 * pop) * zoomR;
@@ -1342,7 +1356,10 @@
     if (!games) return null;
     let best: number | null = null;
     let bestD = radius * radius;
+    const owned = new Set(app.scene.history);
+    const picks = new Set(app.scene.picks);
     games.forEach((g, i) => {
+      if (!drawn[i] && !owned.has(i) && !picks.has(i)) return;
       const [x, y] = toScreen(g.x, g.y);
       const d = (x - sx) ** 2 + (y - sy) ** 2;
       if (d < bestD) {
@@ -1566,8 +1583,14 @@
   $effect(() => {
     const games = app.slice?.games;
     if (games) {
-      maxPlays = Math.max(...games.map((g) => g.plays));
-      byPlays = games.map((_, i) => i).sort((a, b) => games[b].plays - games[a].plays);
+      const ratios = games.filter((g) => g.plays > 0 && (g.reviews ?? 0) > 0).map((g) => g.plays / g.reviews!).sort((a, b) => a - b);
+      const ratio = ratios.length ? ratios[Math.floor(ratios.length / 2)] : 0;
+      weight = Float64Array.from(games, (g) => (g.plays > 0 ? g.plays : (g.reviews ?? 0) * ratio));
+      maxPlays = Math.max(1, ...weight);
+      byPlays = games.map((_, i) => i).sort((a, b) => weight[b] - weight[a] || a - b);
+      brightRank = new Int32Array(games.length);
+      byPlays.forEach((i, k) => (brightRank[i] = k));
+      drawn = new Uint8Array(games.length);
       phases = new Float32Array(games.length).map((_, i) => ((i * 2654435761) % 1000) / 159.15);
     }
     wake();

@@ -98,6 +98,26 @@ def build_graph(
     n = len(games)
     if S.shape != (n, n):
         raise ValueError(f"S must be {n} × {n}, got {S.shape}")
+    coplay = [
+        [(j, float(S[i, j])) for j in row]
+        for i, row in enumerate(coplay_neighbours(S, coplay_per_game))
+    ]
+    return build_graph_from_coplay(games, coplay, weights=weights, tags_per_game=tags_per_game)
+
+
+def build_graph_from_coplay(
+    games: Sequence[GameInfo],
+    coplay: Sequence[Sequence[tuple[int, float]]],
+    *,
+    weights: Weights,
+    tags_per_game: int,
+) -> Graph:
+    """The same graph from each game's chosen co-play neighbours and their cosines, for catalogues
+    too big for a dense S (the served catalogue, ADR-0022). A game may have none (a game newer than
+    the play data): it is then reached through its tags and studios only."""
+    n = len(games)
+    if len(coplay) != n:
+        raise ValueError(f"need co-play neighbours for {n} games, got {len(coplay)}")
     idf = tag_idf(games, tags_per_game)
     developers = sorted({g.developer for g in games if g.developer})
     publishers = sorted({g.publisher for g in games if g.publisher})
@@ -123,9 +143,9 @@ def build_graph(
             add(i, dev_node[game.developer], weights.developer)
         if game.publisher:
             add(i, pub_node[game.publisher], weights.publisher)
-    for i, neighbours in enumerate(coplay_neighbours(S, coplay_per_game)):
-        for j in neighbours:
-            add(i, j, weights.coplay * float(S[i, j]))
+    for i, neighbours in enumerate(coplay):
+        for j, cos in neighbours:
+            add(i, j, weights.coplay * cos)
 
     adjacency: list[list[tuple[int, float]]] = [[] for _ in kinds]
     for (a, b), w in edges.items():
