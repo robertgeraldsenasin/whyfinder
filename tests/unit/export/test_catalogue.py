@@ -426,4 +426,27 @@ def test_the_browser_fixture_matches_the_python_build(built: Path) -> None:
     goldens = json.loads(files["goldens.json"])
     assert len(goldens["cases"]) == len(GOLDEN_FIXTURE_HISTORIES)
     for name, data in files.items():
-        assert (FIXTURE / name).read_bytes() == data, f"{name} is stale: regenerate the fixture"
+        committed = (FIXTURE / name).read_bytes()
+        if name.endswith(".json") and name not in ("catalogue.json", "docs.json"):
+            # Computed floats may differ in the last bits between BLAS builds and Python versions.
+            _close(json.loads(committed), json.loads(data), name)
+        else:
+            assert committed == data, f"{name} is stale: regenerate the fixture"
+
+
+def _close(a: object, b: object, where: str) -> None:
+    """Equal JSON, numbers within 1e-9 relative (picks, IDs and text exactly)."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        assert a.keys() == b.keys(), f"{where}: keys differ"
+        for k in a:
+            _close(a[k], b[k], f"{where}.{k}")
+    elif isinstance(a, list) and isinstance(b, list):
+        assert len(a) == len(b), f"{where}: lengths differ: regenerate the fixture"
+        for i, (x, y) in enumerate(zip(a, b, strict=True)):
+            _close(x, y, f"{where}[{i}]")
+    elif isinstance(a, float) or isinstance(b, float):
+        assert isinstance(a, int | float), where
+        assert isinstance(b, int | float), where
+        assert abs(a - b) <= 1e-9 * max(1.0, abs(b)), f"{where}: {a} != {b}: regenerate the fixture"
+    else:
+        assert a == b, f"{where}: {a!r} != {b!r}: regenerate the fixture"

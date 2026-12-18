@@ -20,7 +20,8 @@ RUN uv sync --frozen --no-dev --group serve --no-install-project
 COPY src ./src
 RUN uv sync --frozen --no-dev --group serve
 COPY params.yaml ./
-# The slice and quotes always; the catalogue too, when it was fetched (it is never committed).
+# The slice and quotes always; the catalogue too, when it was fetched (it is never committed;
+# .dockerignore lets only these through).
 COPY web/public/data/ ./web/public/data/
 
 ARG GIT_SHA=unknown
