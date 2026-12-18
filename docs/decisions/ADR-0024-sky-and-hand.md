@@ -1,7 +1,8 @@
 # ADR-0024: Sky and hand, organised: art cards, a band of sky, a sheet, and a light theme
 
 - **Status:** Accepted (amends the layout, components and colour sections of ADR-0018; its type,
-  cards, suits, tiers, motion, sound and effects stay)
+  cards, suits, tiers, motion, sound and effects stay). Amended 2026-12-19 (#120): the deal has the
+  stage again.
 - **Date:** 2026-12-19
 - **Deciders:** Robert Gerald Senasin
 - **Issue:** #118
@@ -84,6 +85,21 @@ set before the first paint. In Matinee:
 
 Components use role tokens (`--text`, `--muted`, `--surface`, `--line`, `--field`, `--track`,
 `--offset`, `--panel-shadow`) and never raw night colours for text or fills.
+
+**The show** (amended, #120). The first version of this layout squeezed the deal into the band:
+on a phone it played in a third of the screen under the box and the tabs, the cards fell behind
+them, and the AHA! burst landed on the tabs. By day it played in the small window. The full show is
+what makes the demo, so the deal has the stage again, from Find until the Ace's confetti has fallen
+(2.6 s after the last card lands):
+
+- On a phone the band takes the screen below the header, and everything else waits, in place, out of
+  sight.
+- By day the window opens to the whole page ("house lights down"), with a 600 ms transition, and
+  closes after the deal.
+- Skip sits on the sky and ends the show at once.
+- On a phone the hand is then dealt in card by card, and the Ace's card turns over in its sheet, as
+  it does beside the sky on a wide screen.
+- With reduced motion there is no show: the cards appear in place and the sheet opens.
 
 ## Consequences
 

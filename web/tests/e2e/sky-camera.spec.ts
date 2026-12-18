@@ -15,6 +15,10 @@ async function dealt(page: Page): Promise<void> {
   const skip = page.getByRole('button', { name: 'Skip' });
   if (await skip.isVisible()) await skip.click();
   await expect(page.locator('button.marker')).toHaveCount(10, { timeout: 15_000 });
+  // A phone turns the Ace's card over in its sheet once the show is over: close it.
+  await expect(page.locator('#pick-detail')).toBeVisible({ timeout: 8_000 });
+  const close = page.getByRole('button', { name: 'Close the pick' });
+  if (await close.count()) await close.click();
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await settled(page);
 }
