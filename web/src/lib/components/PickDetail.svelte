@@ -4,7 +4,9 @@
   import { list, num, pct, price, studio } from '../format';
   import { settings } from '../settings.svelte';
   import { colorAt, gradient, tier } from '../sky';
+  import * as sfx from '../sfx';
   import { app } from '../state.svelte';
+  import GameArt from './GameArt.svelte';
 
   let { closeness }: { closeness: Float32Array | null } = $props();
 
@@ -34,11 +36,13 @@
     const whole = Math.abs(parts.ease) + Math.abs(parts.ppr);
     return whole > 0 ? Math.max(parts.ease, parts.ppr) / whole : 0;
   });
-  let artFailed = $state(false);
-  $effect(() => {
-    void e?.pick;
-    artFailed = false;
-  });
+  const count = $derived(result?.picks.length ?? 0);
+
+  function step(by: number): void {
+    if (!count) return;
+    app.selected = (app.selected + by + count) % count;
+    sfx.select();
+  }
 
   function hubName(node: number | null): string {
     return node === null ? '' : (hubs[node - games.length]?.name ?? '');
@@ -70,28 +74,24 @@
 {#if e && game && result}
   <section class="panel detail" id="pick-detail" aria-labelledby="pick-title">
     <p class="sr-only" aria-live="polite">Pick {e.rank + 1}, the {rankName(e.rank)} of {SUITS[suit].name.toLowerCase()}: {game.title}</p>
+    <nav class="step" aria-label="Move through your hand">
+      <button class="arrow" aria-label="Previous pick" onclick={() => step(-1)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 L8 12 L15 19" /></svg>
+      </button>
+      <p class="rank">Pick {e.rank + 1} of {result.picks.length}</p>
+      <button class="arrow" aria-label="Next pick" onclick={() => step(1)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 L16 12 L9 19" /></svg>
+      </button>
+    </nav>
     {#key e.pick}
       <div class="enter">
         <div class="face on-bone {suit}">
           {@render index('tl')}
           {@render index('br')}
           <div class="pic">
-          <figure class="art">
-            {#if !artFailed}
-              <img
-                src={`https://cdn.akamai.steamstatic.com/steam/apps/${game.id}/header.jpg`}
-                alt=""
-                width="460"
-                height="215"
-                onerror={() => (artFailed = true)}
-              />
-            {:else}
-              <div class="plate" aria-hidden="true"><span>{game.title}</span></div>
-            {/if}
-          </figure>
+          <figure class="art"><GameArt {game} eager /></figure>
           <p class="stamp" style:--tier={colorAt(settings.palette, c)}>{t.name}</p>
           </div>
-          <p class="rank">Pick {e.rank + 1} of {result.picks.length}</p>
           <h2 id="pick-title" class="display">{game.title}</h2>
           <p class="facts">
             {#if game.developer}<span>{studio(game.developer)}</span>{/if}
@@ -245,7 +245,7 @@
      shadow. It is dealt in when the pick changes. */
   .face {
     position: relative;
-    margin: 18px 18px 6px;
+    margin: 12px 18px 6px;
     padding: 12px 12px 20px 52px;
     border-radius: var(--card-radius);
     box-shadow: 8px 8px 0 var(--crimson);
@@ -308,43 +308,7 @@
   .art {
     position: relative;
     margin: 0;
-    aspect-ratio: 460 / 215;
-    background: var(--ink);
     border: 1px solid var(--on-bone);
-    overflow: hidden;
-  }
-  .art img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-  .plate {
-    position: absolute;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    padding: var(--space-4);
-    text-align: center;
-    background:
-      radial-gradient(circle at 30% 30%, rgb(123 77 255 / 0.5), transparent 60%),
-      radial-gradient(circle at 75% 70%, rgb(209 23 58 / 0.5), transparent 55%),
-      var(--ink);
-    font-family: var(--font-display);
-    font-size: 28px;
-    line-height: 1.15;
-    color: var(--bone);
-  }
-  .plate::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    color: var(--crimson-hot);
-    opacity: 0.25;
-    background-image: var(--halftone);
-    background-size: 7px 7px;
-    -webkit-mask: linear-gradient(135deg, transparent 40%, #000);
-    mask: linear-gradient(135deg, transparent 40%, #000);
   }
   /* The closeness tier, stamped on the card over the corner of the picture. */
   .pic {
@@ -374,17 +338,43 @@
       transform: rotate(-18deg) scale(1.8);
     }
   }
-  .rank {
-    margin: 18px 0 0;
-    font-size: var(--text-xs);
-    font-weight: 700;
-    color: var(--crimson);
+  /* Previous and next, so a phone moves through the hand without closing the sheet. */
+  .step {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 10px 18px 0;
   }
-  .clubs .rank {
-    color: var(--club);
+  .rank {
+    margin: 0;
+    font-size: var(--text-sm);
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .arrow {
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    border: var(--border);
+    background: var(--raised);
+    color: var(--text);
+    cursor: pointer;
+  }
+  .arrow:hover {
+    border-color: var(--crimson-text);
+  }
+  .arrow svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
   h2 {
-    margin: 2px 0 4px;
+    margin: 24px 0 4px;
     font-size: 30px;
     line-height: 1.1;
     color: var(--on-bone);
@@ -506,7 +496,7 @@
   .track {
     grid-column: 1 / -1;
     height: 8px;
-    background: var(--ink);
+    background: var(--track);
     overflow: hidden;
     transform: skewX(-20deg);
   }
@@ -574,6 +564,7 @@
     font-family: var(--font-voice);
     font-size: 15.5px;
     line-height: 1.45;
+    border: 1px solid rgb(26 14 24 / 0.14);
     box-shadow: 4px 4px 0 var(--quantum);
   }
   .balloon::before {

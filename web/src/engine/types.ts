@@ -17,6 +17,8 @@ export interface SliceGame {
   reviews?: number;
   positive?: number | null;
   isNew?: boolean;
+  /** The header image's address without its scheme, when not Steam's usual one (ADR-0024). */
+  art?: string | null;
 }
 
 /** `whyfinder export demo`: aggregates only (ADR-0015). */

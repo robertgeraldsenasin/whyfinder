@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { type Flashes, settings } from '../settings.svelte';
+  import { type Flashes, settings, THEMES } from '../settings.svelte';
   import * as sfx from '../sfx';
   import { gradient, PALETTES } from '../sky';
 
@@ -36,6 +36,19 @@
 </script>
 
 <div class="panel hud pop" id="settings-panel" role="dialog" aria-label="Settings" bind:this={panel}>
+  <fieldset>
+    <legend>Theme</legend>
+    <div class="themes">
+      {#each THEMES as t (t.id)}
+        <label class="option" title={t.description}>
+          <input type="radio" name="theme" value={t.id} bind:group={settings.theme} onchange={save} />
+          <span class="name">{t.name}</span>
+        </label>
+      {/each}
+    </div>
+    <p class="help">{THEMES.find((t) => t.id === settings.theme)?.description}</p>
+  </fieldset>
+
   <fieldset>
     <legend>Star colours</legend>
     <p class="help">How close each game is to your taste, from distant to closest.</p>
@@ -110,7 +123,7 @@
     background: var(--surface-solid);
     box-shadow:
       6px 6px 0 var(--crimson),
-      0 24px 60px -20px rgb(0 0 0 / 0.9);
+      var(--pop-shadow);
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
@@ -136,6 +149,15 @@
     margin: 0 0 4px;
     font-size: var(--text-xs);
     color: var(--muted);
+  }
+  .themes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .themes .option {
+    grid-template-columns: 18px auto;
+    align-items: center;
   }
   .option {
     display: grid;

@@ -11,7 +11,7 @@
   };
 </script>
 
-<div class="controls" class:away={app.falling} role="group" aria-label="Sky view" data-sky-controls>
+<div class="controls night" class:away={app.falling} role="group" aria-label="Sky view" data-sky-controls>
   <button class="ctl" aria-label="Zoom in" title="Zoom in (+)" onclick={() => send('in')}>
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
   </button>
@@ -55,7 +55,7 @@
     transition: transform var(--dur-fast) var(--ease-out);
   }
   .ctl:hover {
-    border-color: var(--ash);
+    border-color: var(--muted);
   }
   .ctl:active {
     transform: translate(1px, 1px);

@@ -474,3 +474,28 @@ def _close(a: object, b: object, where: str, rel: float = 1e-9) -> None:
         assert abs(a - b) <= rel * max(1.0, abs(b)), f"{where}: {a} != {b}: regenerate the fixture"
     else:
         assert a == b, f"{where}: {a!r} != {b!r}: regenerate the fixture"
+
+
+def test_a_header_image_is_kept_only_where_the_usual_address_misses() -> None:
+    from whyfinder.export.catalogue import steam_art
+
+    usual = "https://cdn.akamai.steamstatic.com/steam/apps/620/header.jpg?t=1610490805"
+    assert steam_art(620, usual) is None
+    assert (
+        steam_art(
+            620, "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/620/header.jpg"
+        )
+        is None
+    )
+    hashed = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2358720/0b5f/header.jpg?t=1"
+    assert (
+        steam_art(2358720, hashed)
+        == "shared.akamai.steamstatic.com/store_item_assets/steam/apps/2358720/0b5f/header.jpg"
+    )
+    # Another game's usual address is not this game's.
+    assert steam_art(10, usual) == "cdn.akamai.steamstatic.com/steam/apps/620/header.jpg"
+    # Off Steam's CDN, or missing: the browser uses the usual address.
+    assert steam_art(620, "https://cdn.example/620/header.jpg") is None
+    assert steam_art(620, "http://cdn.akamai.steamstatic.com/steam/apps/620/x.jpg") is None
+    assert steam_art(620, None) is None
+    assert steam_art(620, "") is None

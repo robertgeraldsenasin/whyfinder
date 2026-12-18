@@ -1,12 +1,19 @@
 <script lang="ts">
+  /**
+   * Your hand, as art cards (ADR-0024): each pick's Steam art with its rank and suit, its closeness
+   * tier and the one reason that carried it most ("Because you love Rust and Arma 3"). Rows are
+   * dealt in as each card lands. On a phone a tap opens the pick's sheet; beside the sky it selects.
+   */
   import { PIPS, rankLabel, rankName, SUITS, suitOf } from '../cards';
+  import { list } from '../format';
   import { describe as filterWords, hasFilters } from '../query';
   import * as sfx from '../sfx';
   import { settings } from '../settings.svelte';
   import { colorAt, tier } from '../sky';
   import { app } from '../state.svelte';
+  import GameArt from './GameArt.svelte';
 
-  let { closeness }: { closeness: Float32Array | null } = $props();
+  let { closeness, onopen }: { closeness: Float32Array | null; onopen?: (t: number) => void } = $props();
 
   const result = $derived(app.result);
   const games = $derived(app.slice?.games ?? []);
@@ -14,23 +21,22 @@
   const firstVisible = $derived(n - app.landed);
   const suits = $derived(result ? result.explanations.map((e) => suitOf(e.attributions)) : []);
 
+  /** The games that carried a pick: the biggest positive share, and the next if it is close. */
+  function because(t: number): string {
+    const e = result?.explanations[t];
+    if (!e) return '';
+    const pos = e.attributions.filter((a) => a.total > 0).sort((a, b) => b.total - a.total || a.game - b.game);
+    if (!pos.length) return '';
+    const whole = pos.reduce((s, a) => s + a.total, 0);
+    const names = [games[pos[0].game].title];
+    if (pos.length > 1 && pos[0].total / whole < 0.75) names.push(games[pos[1].game].title);
+    return `Because you love ${list(names)}`;
+  }
+
   function choose(t: number): void {
     app.selected = t;
     sfx.select();
-    reveal();
-  }
-
-  /** When the detail sits below the hand (one-column layouts), a tap changed something off the
-   * screen and seemed to do nothing: bring the detail into view. Beside the hand, leave it be. */
-  function reveal(): void {
-    requestAnimationFrame(() => {
-      const detail = document.getElementById('pick-detail');
-      if (!detail) return;
-      const top = detail.getBoundingClientRect().top;
-      if (top > window.innerHeight - 120 || top < 0) {
-        detail.scrollIntoView({ behavior: app.reducedMotion ? 'auto' : 'smooth', block: 'start' });
-      }
-    });
+    onopen?.(t);
   }
 
   function onKey(e: KeyboardEvent): void {
@@ -45,9 +51,9 @@
 </script>
 
 {#if result}
-  <section class="panel list" aria-labelledby="hand-title">
+  <section class="hand" aria-labelledby="hand-title">
     <div class="head">
-      <h2 id="hand-title">Your hand</h2>
+      <h2 id="hand-title" class="sr-only">Your hand</h2>
       {#if app.falling}
         <button class="btn ghost skip" onclick={() => app.skipFall++}>Skip</button>
       {:else}
@@ -70,15 +76,21 @@
                 onclick={() => choose(t)}
                 onkeydown={onKey}
               >
-                <span class="mini {suit}" aria-hidden="true">
-                  <span class="idx">{rankLabel(t)}</span>
-                  <svg viewBox="0 0 24 24"><path d={PIPS[suit]} /></svg>
+                <span class="pic" aria-hidden="true">
+                  <GameArt game={games[p]} eager={t < 4} />
+                  <span class="mini {suit}">
+                    <span class="idx">{rankLabel(t)}</span>
+                    <svg viewBox="0 0 24 24"><path d={PIPS[suit]} /></svg>
+                  </span>
                 </span>
                 <span class="sr-only">{rankName(t)} of {SUITS[suit].name.toLowerCase()}:</span>
-                <span class="name">{games[p].title}</span>
-                <span class="tier">
-                  <svg class="dot" viewBox="0 0 24 24" aria-hidden="true"><path d={PIPS.star} fill={colorAt(settings.palette, c)} /></svg>
-                  <span>{tier(c).name}{#if result.variety[t]}<span class="variety">, picked for variety</span>{/if}</span>
+                <span class="text">
+                  <span class="name display">{games[p].title}</span>
+                  <span class="tier">
+                    <svg class="dot" viewBox="0 0 24 24" aria-hidden="true"><path d={PIPS.star} fill={colorAt(settings.palette, c)} /></svg>
+                    <span>{tier(c).name}{#if result.variety[t]}<span class="variety">, picked for variety</span>{/if}</span>
+                  </span>
+                  <span class="why">{because(t)}</span>
                 </span>
               </button>
             </li>
@@ -103,16 +115,16 @@
 {/if}
 
 <style>
-  .list {
+  .hand {
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    padding-bottom: var(--space-3);
   }
   .head {
     display: flex;
-    align-items: baseline;
-    justify-content: space-between;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 20px;
   }
   h2 {
     font-size: 22px;
@@ -131,6 +143,7 @@
     padding: 0;
     display: flex;
     flex-direction: column;
+    gap: 6px;
   }
   li.landing {
     animation: dealt 560ms var(--ease-pop);
@@ -153,78 +166,93 @@
   .row {
     width: 100%;
     display: grid;
-    grid-template-columns: 38px minmax(0, 1fr);
-    grid-template-areas:
-      'card name'
-      'card tier';
-    column-gap: var(--space-3);
+    grid-template-columns: 124px minmax(0, 1fr);
     align-items: center;
+    gap: var(--space-3);
     text-align: left;
-    background: transparent;
-    border: 0;
-    border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
-    padding: 7px 8px 6px 4px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    padding: 6px 10px 6px 6px;
     cursor: pointer;
-    transition: background var(--dur-fast) var(--ease-out);
+    box-shadow: var(--panel-shadow);
+    transition:
+      background var(--dur-fast) var(--ease-out),
+      border-color var(--dur-fast) var(--ease-out),
+      transform var(--dur-fast) var(--ease-out);
   }
   .row:hover {
-    background: color-mix(in srgb, var(--raised) 70%, transparent);
+    background: var(--raised);
   }
   .row.selected {
-    background: linear-gradient(90deg, color-mix(in srgb, var(--crimson) 22%, var(--raised)), var(--raised) 70%);
-    box-shadow: inset 3px 0 0 var(--crimson);
+    border-color: var(--crimson);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--crimson) 16%, var(--raised)), var(--raised) 70%);
+    box-shadow:
+      inset 3px 0 0 var(--crimson),
+      var(--panel-shadow);
   }
-  /* A miniature card: the rank and the suit pip, printed on bone. */
+  /* The art with a miniature card on its corner: the rank and the suit pip, printed on bone. */
+  .pic {
+    position: relative;
+    padding: 0 0 0 10px;
+  }
+  .pic :global(.art) {
+    border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  }
   .mini {
-    grid-area: card;
-    width: 30px;
-    height: 42px;
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 24px;
+    height: 34px;
+    margin-top: -17px;
     border-radius: 4px;
     background: var(--bone);
     color: var(--crimson);
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding-top: 5px;
-    box-shadow: 0 2px 0 rgb(0 0 0 / 0.45);
-    transition:
-      transform 220ms var(--ease-pop),
-      box-shadow 220ms var(--ease-out);
+    padding-top: 4px;
+    box-shadow: 2px 2px 0 rgb(26 14 24 / 0.55);
+    transition: transform 220ms var(--ease-pop);
   }
   .mini.clubs {
     color: var(--club);
   }
   .idx {
     font-family: var(--font-poster);
-    font-size: 15px;
+    font-size: 13px;
     line-height: 1;
   }
   .mini svg {
-    width: 11px;
-    height: 11px;
-    margin-top: 3px;
+    width: 9px;
+    height: 9px;
+    margin-top: 2px;
     fill: currentColor;
   }
   .row:hover .mini {
     transform: translateY(-2px);
   }
   .row.selected .mini {
-    transform: translate(-2px, -4px) rotate(-7deg);
-    box-shadow: 3px 3px 0 var(--crimson);
+    transform: translate(-2px, -3px) rotate(-7deg);
+    box-shadow: 2px 2px 0 var(--crimson);
+  }
+  .text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
   }
   .name {
-    grid-area: name;
-    padding-top: 2px;
-    font-weight: 600;
+    font-size: 17px;
+    line-height: 1.2;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .tier {
-    grid-area: tier;
     display: inline-flex;
     align-items: center;
-    gap: 7px;
+    gap: 6px;
     font-size: var(--text-xs);
     color: var(--muted);
   }
@@ -235,6 +263,16 @@
   }
   .variety {
     color: var(--link);
+  }
+  .why {
+    font-size: var(--text-xs);
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .why:empty {
+    display: none;
   }
   .few {
     margin: var(--space-2) 0 0;
@@ -265,5 +303,13 @@
   }
   .suits .c {
     color: var(--quantum-text);
+  }
+  @media (max-width: 420px) {
+    .row {
+      grid-template-columns: 108px minmax(0, 1fr);
+    }
+    .name {
+      font-size: 16px;
+    }
   }
 </style>

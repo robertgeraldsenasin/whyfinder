@@ -1,9 +1,8 @@
-/* Whyfinder "Unmasked" design tokens (ADR-0018). See docs/spec/11_DESIGN_SYSTEM.md. */
+/* Whyfinder "Unmasked" design tokens (ADR-0018; themes ADR-0024). See docs/spec/11_DESIGN_SYSTEM.md. */
 :root {
   /* The stage at night */
   --ink: #0b0710;
   --velvet: #160b1b;
-  --raised: #241329;
   --seam: #3a1e40;
   /* Light and paint */
   --bone: #f7efe6;
@@ -11,32 +10,19 @@
   --crimson: #d1173a;
   --crimson-deep: #7d0b22;
   --crimson-hot: #ff2e4f;
-  --crimson-text: #ff5c72;
   --rose: #ff8fb1;
   --quantum: #7b4dff;
-  --quantum-text: #b9a2ff;
-  --good: #7fe0b0;
-  --cold: #74d4e6;
   /* On bone (card faces, tickets, speech balloons) */
   --on-bone: #1a0e18;
   --on-bone-muted: #5e4a58;
   --club: #4a2bb8;
 
-  /* Roles: views use these, not the raw colours. */
-  --bg: var(--ink);
-  --surface: color-mix(in srgb, var(--velvet) 97%, transparent);
-  --surface-solid: var(--velvet);
-  --line: var(--seam);
-  --text: var(--bone);
-  --muted: var(--ash);
-  --pick: var(--crimson);
-  --pick-text: var(--crimson-text);
-  --on-pick: var(--bone);
-  --link: var(--quantum-text);
-  --graph: var(--quantum);
-  --star: var(--bone);
-  --bad: var(--cold);
-  color-scheme: dark;
+  /* Paper, for the light theme ("Matinee", ADR-0024): the page by day, the sky a night window. */
+  --paper: #f3ebe2;
+  --paper-panel: #fffcf8;
+  --paper-raised: #f4e6ec;
+  --paper-seam: #decdd6;
+  --paper-rule: #8c7785;
 
   /* Anton: poster type for titles, labels and card indices, in capitals. Prata: a sharp didone for
      names of things. Josefin Sans: the interface. Comic Relief: what players wrote, in balloons. */
@@ -75,6 +61,64 @@
   --dur-fast: 160ms;
   --dur-mid: 320ms;
   --dur-draw: 700ms;
+}
+
+/* Roles: views use these, not the raw colours. Night is the default theme, and anything printed on
+   the sky keeps it in either theme (.night). */
+:root,
+.night {
+  --bg: var(--ink);
+  --surface: color-mix(in srgb, var(--velvet) 97%, transparent);
+  --surface-solid: var(--velvet);
+  /* Colours that change with the theme. */
+  --raised: #241329;
+  --crimson-text: #ff5c72;
+  --quantum-text: #b9a2ff;
+  --good: #7fe0b0;
+  --cold: #74d4e6;
+  --line: var(--seam);
+  --line-strong: var(--seam);
+  --text: var(--bone);
+  --muted: var(--ash);
+  --pick: var(--crimson);
+  --pick-text: var(--crimson-text);
+  --on-pick: var(--bone);
+  --link: var(--quantum-text);
+  --graph: var(--quantum);
+  --star: var(--bone);
+  --bad: var(--cold);
+  /* The misprint offset behind primary buttons, a field's fill, a bar's empty track. */
+  --offset: var(--bone);
+  --why: var(--crimson-hot);
+  --field: var(--ink);
+  --track: var(--ink);
+  --panel-shadow: 0 24px 40px -24px rgb(0 0 0 / 0.8);
+  --pop-shadow: 0 24px 60px -20px rgb(0 0 0 / 0.9);
+  color-scheme: dark;
+}
+
+/* Matinee (ADR-0024): the page on paper, ink text, the same two accents darkened for text. Set on
+   <html data-theme="light"> by the theme setting (System follows the device). */
+:root[data-theme='light'] {
+  --bg: var(--paper);
+  --surface: var(--paper-panel);
+  --surface-solid: var(--paper-panel);
+  --raised: var(--paper-raised);
+  --crimson-text: #b0102e;
+  --quantum-text: var(--club);
+  --good: #1e6e45;
+  --cold: #16697a;
+  --line: var(--paper-seam);
+  --line-strong: var(--paper-rule);
+  --text: var(--on-bone);
+  --muted: var(--on-bone-muted);
+  --offset: var(--on-bone);
+  --why: var(--crimson);
+  --field: #ffffff;
+  --track: #eadde4;
+  --panel-shadow: 0 1px 0 rgb(26 14 24 / 0.04), 0 14px 30px -20px rgb(26 14 24 / 0.38);
+  --pop-shadow: 0 22px 50px -22px rgb(26 14 24 / 0.45);
+  color-scheme: light;
 }
 
 @media (prefers-reduced-motion: reduce) {

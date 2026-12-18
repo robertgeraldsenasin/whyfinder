@@ -27,5 +27,6 @@ Architecture decision records in the Hasik format (context, options, decision, c
 | [0021](ADR-0021-kaggle-catalogue.md) | The Kaggle catalogue: 41M recommendations to 2022, metadata to 2026 | Accepted |
 | [0022](ADR-0022-served-catalogue.md) | The served catalogue: a model built offline, rows fetched on demand | Accepted |
 | [0023](ADR-0023-ask-box.md) | The ask box: retrieval over the catalogue, fused with taste, grounded answers | Accepted |
+| [0024](ADR-0024-sky-and-hand.md) | Sky and hand, organised: art cards, a band of sky, a sheet, and a light theme | Accepted |
 
 New ADR: copy [ADR-template.md](ADR-template.md), take the next number, open a PR labelled `type:docs`.

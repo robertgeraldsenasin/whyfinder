@@ -44,6 +44,8 @@ export interface CatalogueFile {
     x: number[];
     y: number[];
     new: boolean[];
+    /** Where a game's header image is, when Steam's usual address will not find it (ADR-0024). */
+    art?: (string | null)[];
   };
   build: Record<string, unknown> & { games: number; played: number; new: number };
 }
@@ -74,6 +76,7 @@ export function expandGames(c: CatalogueFile): SliceGame[] {
     reviews: g.reviews[i],
     positive: g.positive[i],
     isNew: g.new[i],
+    art: g.art?.[i] ?? null,
   }));
 }
 

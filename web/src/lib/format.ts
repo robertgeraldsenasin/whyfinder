@@ -34,3 +34,12 @@ export function studio(raw: string | null): string {
     .filter(Boolean);
   return [...new Set(names)].join(', ');
 }
+
+/** A game's header image on Steam's CDN (460 × 215): the address the catalogue gives, or Steam's
+ * usual one for the game (ADR-0024). */
+export function artUrl(game: { id: number; art?: string | null }): string {
+  return game.art ? `https://${game.art}` : `https://cdn.akamai.steamstatic.com/steam/apps/${game.id}/header.jpg`;
+}
+
+/** Steam's usual address, the second try when the catalogue's one fails. */
+export const usualArt = (id: number): string => `https://cdn.akamai.steamstatic.com/steam/apps/${id}/header.jpg`;

@@ -18,7 +18,7 @@ test('the README demo', async ({ page }) => {
   mkdirSync('test-results', { recursive: true });
   writeFileSync('test-results/gif-start.txt', ((Date.now() - opened) / 1000).toFixed(2));
   await page.waitForTimeout(900);
-  const describe = page.getByLabel('Or ask in your own words');
+  const describe = page.getByRole('combobox', { name: 'Add a game or ask in your own words' });
   await describe.click();
   await describe.pressSequentially('like Portal 2, co-op, under $20', { delay: 55 });
   await page.waitForTimeout(500);

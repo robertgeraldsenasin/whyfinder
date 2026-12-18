@@ -6,6 +6,10 @@
    */
   import * as sfx from '../sfx';
   import { app } from '../state.svelte';
+  import GameArt from './GameArt.svelte';
+
+  /** Bounded: a box of its own height under the title screen's field; else it flows with the page. */
+  let { bounded = false }: { bounded?: boolean } = $props();
 
   const games = $derived(app.slice?.games ?? []);
   const asked = $derived(app.asked);
@@ -15,7 +19,7 @@
 {#if app.asking}
   <p class="status micro" aria-live="polite">Searching {games.length.toLocaleString('en-US')} games…</p>
 {:else if asked}
-  <section class="asked" aria-label={`Answers for ${asked.question}`}>
+  <section class="asked" class:bounded aria-label={`Answers for ${asked.question}`}>
     <header>
       <p class="micro" aria-live="polite">
         {asked.picks.length ? `${asked.picks.length} for “${asked.question}”` : `Nothing matched “${asked.question}”`} · {asked.retrieval}, {asked.where === 'api'
@@ -30,6 +34,7 @@
       {#each asked.picks as p, k (p.game)}
         <li>
           <span class="n mono" aria-hidden="true">{k + 1}</span>
+          <span class="thumb" aria-hidden="true">{#if games[p.game]}<GameArt game={games[p.game]} />{/if}</span>
           <div class="body">
             <p class="line">
               <button class="title" onclick={() => (app.inspect = p.game)}>{games[p.game]?.title}</button>
@@ -67,8 +72,12 @@
     text-align: left;
     background: var(--surface-solid);
     border: var(--border);
-    box-shadow: 4px 4px 0 var(--quantum);
+    box-shadow:
+      4px 4px 0 var(--quantum),
+      var(--panel-shadow);
     padding: var(--space-3) var(--space-3) var(--space-2);
+  }
+  .bounded {
     max-height: min(52vh, 520px);
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -111,7 +120,7 @@
   }
   li {
     display: grid;
-    grid-template-columns: 22px minmax(0, 1fr) 36px;
+    grid-template-columns: 18px 72px minmax(0, 1fr) 40px;
     gap: var(--space-2);
     align-items: start;
     padding: 8px 0;
@@ -157,11 +166,14 @@
     font-size: var(--text-sm);
     color: var(--muted);
   }
+  .thumb {
+    padding-top: 3px;
+  }
   .add {
     display: grid;
     place-items: center;
-    width: 36px;
-    height: 36px;
+    width: 40px;
+    height: 40px;
     border: 1px solid var(--line);
     background: var(--raised);
     color: var(--text);
