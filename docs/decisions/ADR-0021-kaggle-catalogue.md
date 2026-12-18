@@ -73,9 +73,11 @@ the quotes. Its numbers (`data/stats.json`):
 | Train cut-off T1, test start T2 | 2017-05-31, 2017-10-01 | 2022-01-04, 2022-07-09 |
 | Train interactions | 2,787,177 | 14,421,875 |
 
-The heaviest stage peaked at 15.2 GB of the runner's 16 GB. Two fixes followed: the 1 GB metadata
-file is decoded one record at a time, and cleaning shares the hashed user strings instead of
-copying them. Every stage now reports its own peak (`WHYFINDER_PEAK=1`).
+The whole run peaked at 15.2 GB of the runner's 16 GB. Every stage now reports its own peak
+(`WHYFINDER_PEAK=1`). After three changes (the 1 GB metadata file decoded one record at a time,
+the hashed user strings shared instead of copied, and usernames and dates dictionary-encoded in
+Arrow), cleaning is the heaviest stage at 13.8 GB, then parsing at 10.4 GB and the k-core at 9.4 GB.
+That leaves about 2 GB of headroom: a larger dataset needs cleaning done in chunks.
 
 ## Consequences
 

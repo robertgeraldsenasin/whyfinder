@@ -187,11 +187,11 @@ test('without ?api= the last Words step explains how to run one', async ({ page 
 test('architecture replays a request with live timings', async ({ page }) => {
   await ready(page);
   await page.getByRole('link', { name: 'Architecture' }).click();
-  await expect(page.getByRole('heading', { name: /7.8 million reviews/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /41 million recommendations/ })).toBeVisible();
   await page.getByRole('button', { name: 'Replay a request' }).click();
   await expect(page.getByRole('button', { name: /^explain \d+ re-runs/ })).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: /^parse / }).click();
-  await expect(page.getByRole('complementary').getByText('7,793,069 lines')).toBeVisible();
+  await expect(page.getByRole('complementary').getByText('41,154,794 lines')).toBeVisible();
   // A node picked while the replay is still running stays picked.
   await page.getByRole('button', { name: 'Replay a request' }).click();
   await expect(page.getByRole('button', { name: 'Replay a request' })).toBeDisabled();
@@ -211,7 +211,7 @@ test('no WCAG 2.1 AA violations on any view', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Your history becomes a vector' })).toBeVisible();
   await axe(page);
   await page.getByRole('link', { name: 'Architecture' }).click();
-  await expect(page.getByRole('heading', { name: /7.8 million reviews/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /41 million recommendations/ })).toBeVisible();
   await axe(page);
 });
 
