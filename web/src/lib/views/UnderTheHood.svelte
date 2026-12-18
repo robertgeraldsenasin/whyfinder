@@ -5,6 +5,7 @@
    */
   import type { Trace } from '../../engine/protocol';
   import GramHeatmap from '../hood/GramHeatmap.svelte';
+  import SkyControls from '../components/SkyControls.svelte';
   import { int, ms, num, pct, rank, source } from '../format';
   import { describe as filterWords, hasFilters } from '../query';
   import { app, type SceneLine } from '../state.svelte';
@@ -226,6 +227,7 @@
   </nav>
 
   <div class="stage" data-stage>
+    <SkyControls />
     {#if !result}
       <div class="panel empty">
         <p>Under the hood replays the engine's real computation on <em>your</em> games.</p>
@@ -541,6 +543,7 @@
   }
   .stage {
     grid-area: stage;
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;

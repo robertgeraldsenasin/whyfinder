@@ -43,6 +43,7 @@
     position: relative;
     pointer-events: auto;
     width: 264px;
+    max-width: calc(100vw - 16px);
     display: flex;
     flex-direction: column;
     gap: 6px;

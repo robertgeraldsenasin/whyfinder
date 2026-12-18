@@ -4,6 +4,7 @@
   import GameSearch from '../components/GameSearch.svelte';
   import Wordmark from '../components/Wordmark.svelte';
   import PickDetail from '../components/PickDetail.svelte';
+  import SkyControls from '../components/SkyControls.svelte';
   import SkyTray from '../components/SkyTray.svelte';
   import StarList from '../components/StarList.svelte';
   import * as sfx from '../sfx';
@@ -120,6 +121,7 @@
       <StarList {closeness} />
     </div>
     <div class="stage" data-stage>
+      <SkyControls />
       {#if !result && !app.running}
         <p class="hint">
           {app.history.length === 1 ? 'One star in your sky. Add two or three more for a sharper hand, or find your next game now.' : 'Your cast is ready. Press Find my next game and ten cards are dealt.'}

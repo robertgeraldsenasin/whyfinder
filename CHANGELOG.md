@@ -5,6 +5,10 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- The sky has zoom and recentre buttons in a corner of its band, and +, − and 0 do the same from the keyboard (#102, FR-22). On a touch screen two fingers pinch to zoom and pan, starting on bare sky or on a pick; a double tap on empty sky zooms in there. One finger still scrolls the page.
+
 ### Changed
 
 - Generation, third round (ADR-0009, #99): an answer rejected for running past 60 words is retried as one sentence, held to one by the schema. llama3.1:8b, the default, falls back to the template for 5% of picks instead of 30%, and every model passes within two tries at least 95% of the time. gemma3:12b now judges entailment next to qwen2.5:7b, from a family none of the compared models belongs to; it calls 99% of the template sentences entailed and none contradicted, and finds 13% to 37% of model sentences contradicting the facts, including 37% for qwen2.5:1.5b, which qwen2.5:7b had judged the least contradictory. Model-written sentences stay opt-in.
@@ -13,6 +17,9 @@ and [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- On a phone the sky could get stuck (#102): it had no pinch, so after framing your picks there was no way to zoom out, and a page pinch-zoomed from a panel could not be pinched back out over the sky, which fills most of the screen. A pinch on the sky now zooms the sky, and while the page itself is zoomed the sky hands pinches back to the browser.
+- Choosing another pick no longer throws away your zoom: the camera keeps where you put it and pans (zooming out only if it must) to bring the pick and its reasons into view. New picks, a changed sky, or turning the phone fit the stars to the band again, measured on each axis so a short, wide band and a tall one both fit.
+- A tapped star near the right or bottom edge opened its card partly off the screen; the card now flips to the star's other side and stays inside the window. Stars and labels no longer draw over the header when zoomed in.
 - `llm.yml` kept a 7-8B generator and two judges in memory at once, past the runner's 16 GB, and the job was killed; Ollama now keeps one model loaded, fill mode keeps its cache when a run dies, and the step resumes after Ollama drops a connection.
 - The claim checker missed a game outside the facts whose title extends an allowed one: with "The Binding of Isaac" in the history, "The Binding of Isaac: Rebirth" passed, because allowed titles were blanked out of the sentence first. Both checkers (Python and the browser twin) now match every title longest first, allowed or not; the shared cases cover it, and every cached generation's verdict is unchanged.
 - The Python model behind the goldens and the API blended without the top-500-per-row cut that the browser engine and the evaluation harness apply. It cut nothing on a 500-game slice, so nothing showed until the slice grew; it applies the cut now.
