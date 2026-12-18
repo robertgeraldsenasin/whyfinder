@@ -258,5 +258,7 @@ class AskOut(BaseModel):
     picks: list[AskPick]
     liked_game_ids: list[AppId]
     unknown_game_ids: list[AppId]
-    retrieval: Literal["bm25+lsa, fused with your taste by RRF", "bm25+lsa"]
+    retrieval: Literal[
+        "bm25+lsa, fused with your taste by RRF", "bm25+lsa, fused with popularity by RRF"
+    ]
     model_version: str

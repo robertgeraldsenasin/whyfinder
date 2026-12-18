@@ -47,8 +47,10 @@ grades for the 150 retrieval queries (the sheet and guide are in `docs/labelling
 
 Retrieval for a question, not for a pick. Every game of the served catalogue is a document (title
 and tags twice, genres, studios, short description; hyphens joined, so "co-op" is "coop"). The API
-fuses BM25 and LSA rankings by RRF; the browser twin uses BM25 alone. With games in your sky, the
-retrieved games are re-ranked by RRF against the model's ranking by score. Each pick gets one
+fuses BM25 and LSA rankings by RRF, and so does the browser twin: the LSA space (64 dimensions) is
+learnt when the catalogue is exported and shipped with it, quantised to int8 (`ask.json`, `ask.bin`),
+so both embed a question in the same space. With games in your sky, the retrieved games are
+re-ranked by RRF against the model's ranking by score; with an empty sky, against popularity. Each pick gets one
 sentence from its evidence: the words it matched and where, and the whole-percent share of its
 score each of your games gave. An OpenAI-compatible model may reword the drafts
 (`WHYFINDER_ASK_LLM_URL`, `_KEY`, `_MODEL`); a reworded sentence stands only if it names its game,

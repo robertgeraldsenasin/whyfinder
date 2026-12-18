@@ -15,8 +15,11 @@ Whyfinder recommends Steam games and shows, in a form you can check, **why** it 
 Every reason is the model's actual reason, computed exactly, and CI proves every change keeps it that
 way.
 
-> **Live demo:** <https://robertgeraldsenasin.github.io/whyfinder/>: the glass-box engine runs in your
-> browser on the 1,000 most-played games; *Under the hood* replays every step on your own picks.
+> **Live demo:** <https://robertgeraldsenasin.github.io/whyfinder/>: 13,138 Steam games, releases up to
+> 2026, from a model built offline whose rows your browser fetches for your games
+> ([ADR-0022](docs/decisions/ADR-0022-served-catalogue.md)). Ask in your own words ("cozy farming with
+> friends, under $20") and every answer says what it matched
+> ([ADR-0023](docs/decisions/ADR-0023-ask-box.md)); *Under the hood* replays the engine on your picks.
 >
 <p align="center">
   <img src="docs/design/demo.gif" width="860" alt="A recording of the demo: typing 'like Portal 2, co-op, under $20', ten picks dealt as cards into the sky, then the second pick, Team Fortress 2, opened with its exact shares and the games behind it">
@@ -39,7 +42,9 @@ way.
 | **Grounded words** | Hybrid BM25 + dense retrieval (hand-written HNSW) over reviews; a local LLM may only voice the exact reasons; a claim checker rejects anything unverifiable | [06](docs/spec/06_RAG.md) |
 | **The rival** | iALS, a latent-factor model the glass-box blend must match | [04 §A3](docs/spec/04_ALGORITHMS.md) |
 | **Gates** | Paired-bootstrap non-inferiority on ranking, explanation and RAG metrics for every PR; a sealed test set scored only at release | [07](docs/spec/07_EVALUATION.md) |
-| **Live demo** | The same glass-box engine, ported to TypeScript and golden-matched to Python, runs in your browser on a 1,000-game slice: watch every step, from your history to the reasons | [ADR-0015](docs/decisions/ADR-0015-live-engine-demo.md) |
+| **Served catalogue** | The blend built offline over 13,138 games, newer ones reached through tags and studios, shipped as rows in shards; the browser fetches only your games' rows and scores, re-ranks and explains exactly as the Python build does | [ADR-0022](docs/decisions/ADR-0022-served-catalogue.md) |
+| **Ask box** | Retrieval-augmented, in your browser: your words retrieve games (BM25 and an LSA space shipped with the catalogue, over titles, tags, studios and descriptions), the ranking is fused with your taste, and each answer is a sentence built only from what was retrieved | [ADR-0023](docs/decisions/ADR-0023-ask-box.md) |
+| **Live demo** | The same glass-box engine, ported to TypeScript and golden-matched to Python, in your browser; *Under the hood* replays its build live on the 1,000 most-played games | [ADR-0015](docs/decisions/ADR-0015-live-engine-demo.md) |
 
 Architecture (C4 diagrams): [docs/spec/08_ARCHITECTURE.md](docs/spec/08_ARCHITECTURE.md).
 Design language ("Unmasked"): [docs/spec/11_DESIGN_SYSTEM.md](docs/spec/11_DESIGN_SYSTEM.md).
@@ -59,13 +64,23 @@ test-set numbers come only from `release.yml`, the one place the sealed split is
 
 ### The API
 
+The demo needs no server: the ask box retrieves by words and by meaning in your browser. The API
+adds model-worded answers and live explanations. `space.yml` deploys it to a Hugging Face Docker
+Space by hand, which needs a paid Hugging Face plan, and the site uses it once it answers
+([ADR-0008](docs/decisions/ADR-0008-hosting.md)). To run it yourself:
+
 ```bash
 uv sync --group serve
-uv run whyfinder serve run          # http://127.0.0.1:8000/docs (indexing reviews takes ~20 s)
+uv run whyfinder serve run --catalogue web/public/data/catalogue   # http://127.0.0.1:8000/docs
 docker run -p 8000:8000 ghcr.io/robertgeraldsenasin/whyfinder-api
 ```
 
+The catalogue comes from the CI release named in `data/ci-release` (`catalogue.tar.gz`); without
+`--catalogue` the API serves the 1,000-game slice and `/ask` answers 503.
+
 ```bash
+curl -s localhost:8000/ask -H 'content-type: application/json' \
+  -d '{"question": "cozy farming with friends, under $20", "liked_game_ids": ["413150"]}'
 curl -s localhost:8000/recommend -H 'content-type: application/json' \
   -d '{"query": "like Portal 2, co-op, under $20"}'
 curl -s localhost:8000/explain -H 'content-type: application/json' \
@@ -81,7 +96,10 @@ same pick beside the browser's. Endpoints, errors and limits:
 ## Results
 
 The sealed test split is read only by `release.yml`; the tables below are generated from what it
-wrote to [`results/`](results/). Popularity is hard to beat at the very top of a time-split list:
+wrote to [`results/`](results/). They are v1.1.0's, on the 2018 UCSD data: since ADR-0021 the models
+learn from the Kaggle catalogue, whose validation report is
+[`results/validation/served-catalogue-2026-12-18.json`](results/validation/served-catalogue-2026-12-18.json),
+and its sealed numbers come with the next release. Popularity is hard to beat at the very top of a time-split list:
 Whyfinder matches it on NDCG@10 and beats it on Recall@20 while covering 30% of the catalogue
 against its 0.7%. The ADR-0006 targets, including the one missed, are in the second table.
 

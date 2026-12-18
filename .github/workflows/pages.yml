@@ -41,6 +41,24 @@ jobs:
           else
             echo "no catalogue in $rel: the slice serves"
           fi
+      - name: The hosted API the ask box tries first, if one answers (ADR-0008, ADR-0023)
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          # The site is complete without it: the ask box answers in the browser. A Hugging Face
+          # Space deployed by space.yml (a paid plan) is used only once it serves the catalogue.
+          if [ -n "$HF_TOKEN" ]; then
+            user=$(curl -fsS -H "Authorization: Bearer $HF_TOKEN" https://huggingface.co/api/whoami-v2 | jq -r .name || true)
+            if [ -n "$user" ] && [ "$user" != null ]; then
+              host=$(echo "$user-whyfinder" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9-\n' '-')
+              if curl -fsS --max-time 20 "https://$host.hf.space/version" | jq -e '.model_version | startswith("blend-catalogue")' >/dev/null 2>&1; then
+                echo "VITE_WHYFINDER_API=https://$host.hf.space" >> "$GITHUB_ENV"
+                echo "the ask box asks https://$host.hf.space first"
+              else
+                echo "no Space serving the catalogue at https://$host.hf.space: the ask box answers in the browser"
+              fi
+            fi
+          fi
       - name: Build
         working-directory: web
         run: npm ci && npm run build
@@ -94,6 +112,11 @@ jobs:
           shard = urllib.request.urlopen('$SITE/data/catalogue/rows/000.bin').read()
           assert len(shard) > 4
           print(c['n'], 'games in the served catalogue,', c['shards']['count'], 'shards')
+          if 'ask' in c:
+              a = json.load(urllib.request.urlopen('$SITE/data/catalogue/ask.json'))
+              b = urllib.request.urlopen('$SITE/data/catalogue/ask.bin').read()
+              assert a['games'] == c['n'] and len(b) == a['dim'] * (len(a['terms']) + a['games'])
+              print('the ask box retrieves by words and meaning:', a['dim'], 'dimensions,', len(a['terms']), 'terms')
           "); then
               echo "healthy"; exit 0
             fi

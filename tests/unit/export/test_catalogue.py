@@ -43,7 +43,11 @@ blend: {beta: 0.4, top_k_per_row: 500}
 dpp: {candidates: 100, theta: 1.0}
 eval: {k: 10, max_users: 50, bootstrap_resamples: 100}
 demo: {games: 8, layout_neighbors: 3, layout_iterations: 20}
+rag:
+  lsa: {dim: 8, min_df: 1}
+  bm25: {k1: 1.2, b: 0.75}
 catalogue:
+  lsa_dim: 8
   played: 14
   new_min_reviews: 1000
   new_max: 5
@@ -353,11 +357,13 @@ def _fixture_files(built: Path) -> dict[str, bytes]:
     files = {"catalogue.json": json.dumps({**manifest, "build": build}, sort_keys=True).encode()}
     files["graph.bin"] = (out / "graph.bin").read_bytes()
     files["docs.json"] = (out / "docs.json").read_bytes()
+    files["ask.json"] = (out / "ask.json").read_bytes()
+    files["ask.bin"] = (out / "ask.bin").read_bytes()
     for shard in shards:
         files[f"rows/{shard.name}"] = shard.read_bytes()
     cases = goldens(model, GOLDEN_FIXTURE_HISTORIES)
     files["goldens.json"] = json.dumps(cases, sort_keys=True).encode()
-    files["ask.json"] = json.dumps(_ask_goldens(games, out), sort_keys=True).encode()
+    files["ask-goldens.json"] = json.dumps(_ask_goldens(games, out), sort_keys=True).encode()
     return files
 
 
@@ -365,12 +371,14 @@ def _ask_goldens(games: list[dict[str, object]], out: Path) -> dict[str, object]
     """What the browser's ask box twin must reproduce: tokens, BM25 rankings and sentences."""
     from whyfinder.rag.answer import PickFacts, shares, template
     from whyfinder.rag.bm25 import build as build_bm25
-    from whyfinder.rag.games import Match, document, field_tokens
+    from whyfinder.rag.games import Match, build_with_dense, decode_dense, document, field_tokens
     from whyfinder.rag.games import words as tokenize
 
     descriptions = json.loads((out / "docs.json").read_text())["docs"]
     docs = [document(field_tokens(g, d)) for g, d in zip(games, descriptions, strict=True)]
     index = build_bm25(docs)
+    dense = decode_dense(json.loads((out / "ask.json").read_text()), (out / "ask.bin").read_bytes())
+    hybrid = build_with_dense(games, descriptions, dense)
     texts = [
         "Caf\u00e9 co-op RPG\u2019s \u201ccozy\u201d farming, 2D! a I x",
         "Roguelike & horror games",
@@ -390,6 +398,14 @@ def _ask_goldens(games: list[dict[str, object]], out: Path) -> dict[str, object]
     return {
         "tokens": {t: tokenize(t) for t in texts},
         "bm25": {q: [[d, round(sc, 12)] for d, sc in index.top(tokenize(q), 10)] for q in texts},
+        "embed": {q: [round(float(x), 12) for x in dense.embed([tokenize(q)])[0]] for q in texts},
+        "hybrid": {
+            q: [
+                [h.game, round(h.score, 12), h.sparse_rank, h.dense_rank]
+                for h in hybrid.search(q, 10)
+            ]
+            for q in texts
+        },
         "sentences": [
             {
                 "title": f.title,
@@ -427,26 +443,34 @@ def test_the_browser_fixture_matches_the_python_build(built: Path) -> None:
     assert len(goldens["cases"]) == len(GOLDEN_FIXTURE_HISTORIES)
     for name, data in files.items():
         committed = (FIXTURE / name).read_bytes()
-        if name.endswith(".json") and name not in ("catalogue.json", "docs.json"):
+        if name in ("goldens.json", "ask-goldens.json"):
             # Computed floats may differ in the last bits between BLAS builds and Python versions.
             _close(json.loads(committed), json.loads(data), name)
+        elif name == "ask.bin":
+            # int8 from an SVD: a last-bit difference may round a value one step the other way.
+            a = np.frombuffer(committed, dtype=np.int8).astype(int)
+            b = np.frombuffer(data, dtype=np.int8).astype(int)
+            assert a.shape == b.shape, "ask.bin is stale: regenerate the fixture"
+            assert np.abs(a - b).max(initial=0) <= 1, "ask.bin is stale: regenerate the fixture"
+        elif name == "ask.json":
+            _close(json.loads(committed), json.loads(data), name, rel=1e-6)
         else:
             assert committed == data, f"{name} is stale: regenerate the fixture"
 
 
-def _close(a: object, b: object, where: str) -> None:
-    """Equal JSON, numbers within 1e-9 relative (picks, IDs and text exactly)."""
+def _close(a: object, b: object, where: str, rel: float = 1e-9) -> None:
+    """Equal JSON, numbers within `rel` relative (picks, IDs and text exactly)."""
     if isinstance(a, dict) and isinstance(b, dict):
         assert a.keys() == b.keys(), f"{where}: keys differ"
         for k in a:
-            _close(a[k], b[k], f"{where}.{k}")
+            _close(a[k], b[k], f"{where}.{k}", rel)
     elif isinstance(a, list) and isinstance(b, list):
         assert len(a) == len(b), f"{where}: lengths differ: regenerate the fixture"
         for i, (x, y) in enumerate(zip(a, b, strict=True)):
-            _close(x, y, f"{where}[{i}]")
+            _close(x, y, f"{where}[{i}]", rel)
     elif isinstance(a, float) or isinstance(b, float):
         assert isinstance(a, int | float), where
         assert isinstance(b, int | float), where
-        assert abs(a - b) <= 1e-9 * max(1.0, abs(b)), f"{where}: {a} != {b}: regenerate the fixture"
+        assert abs(a - b) <= rel * max(1.0, abs(b)), f"{where}: {a} != {b}: regenerate the fixture"
     else:
         assert a == b, f"{where}: {a!r} != {b!r}: regenerate the fixture"

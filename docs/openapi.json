@@ -67,7 +67,7 @@
           "retrieval": {
             "enum": [
               "bm25+lsa, fused with your taste by RRF",
-              "bm25+lsa"
+              "bm25+lsa, fused with popularity by RRF"
             ],
             "title": "Retrieval",
             "type": "string"

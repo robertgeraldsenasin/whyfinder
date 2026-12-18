@@ -235,11 +235,17 @@ test('the ask box answers in your own words, each answer grounded (ADR-0023)', a
   await expect(answers).toBeVisible({ timeout: 20_000 });
   const items = answers.getByRole('listitem');
   expect(await items.count()).toBeGreaterThan(0);
-  // Every sentence names its game and says which words it matched.
+  // An empty sky: the words decide what is found, popularity how it is ordered.
+  await expect(answers.locator('header')).toContainText('fused with popularity by RRF');
+  // Every sentence names its game and says which words it matched, or that it is close in meaning.
+  const sentences: string[] = [];
   for (const item of await items.all()) {
     const title = (await item.getByRole('button').first().textContent())!.trim();
-    await expect(item.locator('.sentence')).toContainText(`${title} matches “`);
+    const text = (await item.locator('.sentence').textContent())!.trim();
+    expect(text.startsWith(`${title} matches “`) || text.startsWith(`${title} is close in meaning`)).toBe(true);
+    sentences.push(text);
   }
+  expect(sentences.some((t) => t.includes(' matches “'))).toBe(true);
   await axe(page);
   // Adding an answer puts it in your sky; the answers stay to keep choosing from.
   const first = (await items.first().getByRole('button').first().textContent())!.trim();
