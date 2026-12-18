@@ -21,6 +21,7 @@ Files (in `out/`):
 
     catalogue.json   games (columnar), constants, params, shard layout, build record
     docs.json        a short description per game, for retrieval (the ask box)
+    ask.json, ask.bin the ask box's LSA space, quantised (ADR-0023)
     graph.bin        each game's co-play neighbours (float32 cosines): with the tags and studios in
                      catalogue.json it rebuilds the exact graph Π was computed on
     rows/NNN.bin     the rows of games [NNN·S, (NNN+1)·S), little-endian:
@@ -54,6 +55,9 @@ from whyfinder.graph.build import (
     coplay_neighbours,
 )
 from whyfinder.graph.ppr import keep_top, push
+from whyfinder.rag.games import build as build_games_index
+from whyfinder.rag.games import encode_dense
+from whyfinder.rag.lsa import Lsa
 
 CATALOGUE_VERSION = 1
 GOLDEN_ANGLE = math.pi * (3.0 - math.sqrt(5.0))
@@ -78,6 +82,9 @@ class CatalogueParams:
     coplay_per_game: int
     weights: Weights
     half_life: float | None
+    lsa_dim: int = 64
+    lsa_min_df: int = 2
+    seed: int = 0
 
 
 @dataclass
@@ -524,12 +531,30 @@ def write_catalogue(
         "build": cat.record,
     }
     (out / "graph.bin").write_bytes(encode_coplay(cat.coplay))
-    (out / "catalogue.json").write_text(
-        json.dumps(manifest, separators=(",", ":"), ensure_ascii=False) + "\n"
-    )
     (out / "docs.json").write_text(
         json.dumps({"ids": columns["id"], "docs": docs}, separators=(",", ":"), ensure_ascii=False)
         + "\n"
+    )
+    # The ask box's LSA space, so the browser retrieves by meaning as the API does (ADR-0023).
+    records = [
+        {
+            "title": columns["title"][i],
+            "tags": [names["tags"][k] for k in columns["tags"][i]],
+            "genres": [names["genres"][k] for k in columns["genres"][i]],
+            "developer": names["studios"][columns["developer"][i]]
+            if columns["developer"][i] >= 0
+            else None,
+            "publisher": names["studios"][columns["publisher"][i]]
+            if columns["publisher"][i] >= 0
+            else None,
+        }
+        for i in range(cat.n)
+    ]
+    manifest["ask"] = write_ask_space(
+        out, records, docs, dim=params.lsa_dim, min_df=params.lsa_min_df, seed=params.seed
+    )
+    (out / "catalogue.json").write_text(
+        json.dumps(manifest, separators=(",", ":"), ensure_ascii=False) + "\n"
     )
     return manifest
 
@@ -555,6 +580,27 @@ class Exported:
     pi: list[np.ndarray]
     coplay: list[list[tuple[int, float]]]
     descriptions: list[str]
+
+
+def write_ask_space(
+    out: Path,
+    games: Sequence[dict[str, Any]],
+    descriptions: Sequence[str],
+    *,
+    dim: int,
+    min_df: int,
+    seed: int,
+) -> dict[str, int]:
+    """ask.json and ask.bin: the LSA space of the games' documents, quantised (ADR-0023). Both the
+    API and the browser embed questions in this one space."""
+    index = build_games_index(games, descriptions, dim=dim, min_df=min_df, seed=seed)
+    assert isinstance(index.dense, Lsa)
+    meta, payload = encode_dense(index.dense, index.unit)
+    (out / "ask.json").write_text(
+        json.dumps(meta, separators=(",", ":"), ensure_ascii=False) + "\n"
+    )
+    (out / "ask.bin").write_bytes(payload)
+    return {"dim": int(meta["dim"]), "terms": len(meta["terms"])}
 
 
 def read_catalogue(directory: Path) -> Exported:

@@ -61,8 +61,8 @@ stages:
       - data/export/reviews.json: {cache: false}
   export_catalogue:
     cmd: uv run whyfinder export catalogue
-    deps: [data/processed/train.parquet, data/processed/valid.parquet, data/processed/games.parquet, data/split.json, data/export/demo-slice.json, src/whyfinder/export/catalogue.py, src/whyfinder/eval/served.py, src/whyfinder/core, src/whyfinder/graph]
-    params: [seed, data.source, catalogue, ease, graph, blend, recency, dpp, eval.k, eval.max_users, eval.bootstrap_resamples, data.confidence]
+    deps: [data/processed/train.parquet, data/processed/valid.parquet, data/processed/games.parquet, data/split.json, data/export/demo-slice.json, src/whyfinder/export/catalogue.py, src/whyfinder/eval/served.py, src/whyfinder/rag/games.py, src/whyfinder/rag/lsa.py, src/whyfinder/rag/text.py, src/whyfinder/core, src/whyfinder/graph]
+    params: [seed, data.source, catalogue, ease, graph, blend, recency, dpp, eval.k, eval.max_users, eval.bootstrap_resamples, data.confidence, rag.lsa.min_df]
     outs:
       - data/export/catalogue: {cache: false}
   eval_valid:

@@ -288,6 +288,9 @@ def export_catalogue(
         coplay_per_game=param(p, "graph.coplay_per_game", int),
         weights=Weights(**{k: float(w[k]) for k in ("tag", "developer", "publisher", "coplay")}),
         half_life=None if half_life is None else float(half_life),
+        lsa_dim=param(p, "catalogue.lsa_dim", int),
+        lsa_min_df=param(p, "rag.lsa.min_df", int),
+        seed=param(p, "seed", int),
     )
     split = pipeline.read_json(SPLIT_JSON)
     games = pd.read_parquet(PROCESSED / "games.parquet")

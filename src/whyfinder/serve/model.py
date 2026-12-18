@@ -27,7 +27,7 @@ from whyfinder.export.model import Model, build_model, dpp_features, model_param
 from whyfinder.graph.build import GameInfo, Graph, Weights, build_graph_from_coplay
 from whyfinder.params import load_params
 from whyfinder.rag.answer import PickFacts, Wording, answer, shares
-from whyfinder.rag.games import GameIndex, Hit, with_taste
+from whyfinder.rag.games import GameIndex, Hit, build_with_dense, decode_dense, with_taste
 from whyfinder.rag.games import build as build_games_index
 from whyfinder.rag.reviews import ReviewIndex
 from whyfinder.rag.reviews import build as build_reviews
@@ -188,15 +188,25 @@ class ServedModel:
         params = load_params(params_path)
         lsa = params["rag"]["lsa"]
         bm = params["rag"]["bm25"]
-        index = build_games_index(
-            exported.games,
-            exported.descriptions,
-            dim=int(lsa["dim"]),
-            min_df=int(lsa["min_df"]),
-            k1=float(bm["k1"]),
-            b=float(bm["b"]),
-            seed=int(params["seed"]),
-        )
+        if (directory / "ask.json").exists():
+            # The LSA space shipped with the catalogue: the browser retrieves with the same one.
+            dense = decode_dense(
+                json.loads((directory / "ask.json").read_text(encoding="utf-8")),
+                (directory / "ask.bin").read_bytes(),
+            )
+            index = build_with_dense(
+                exported.games, exported.descriptions, dense, k1=float(bm["k1"]), b=float(bm["b"])
+            )
+        else:
+            index = build_games_index(
+                exported.games,
+                exported.descriptions,
+                dim=int(lsa["dim"]),
+                min_df=int(lsa["min_df"]),
+                k1=float(bm["k1"]),
+                b=float(bm["b"]),
+                seed=int(params["seed"]),
+            )
         manifest_bytes = (directory / "catalogue.json").read_bytes()
         hashes = {
             "catalogue.json": hashlib.sha256(manifest_bytes).hexdigest(),
@@ -349,7 +359,8 @@ class ServedModel:
         wording: Wording | None = None,
     ) -> list[Asked]:
         """The ask box (ADR-0023): retrieve games for the question, fuse with the taste of
-        `history`, and write one grounded sentence per pick."""
+        `history` (with popularity, play counts in the training window, when it is empty), and
+        write one grounded sentence per pick."""
         if self.games_index is None:
             raise LookupError("the ask box needs the served catalogue")
         allowed = (
@@ -360,7 +371,8 @@ class ServedModel:
         hits = {h.game: h for h in self.games_index.search(question, 200, allowed=allowed)}
         owned = {j for j, _ in history}
         scores = score_history(history, self.model.M) if history else None
-        ranked = with_taste(list(hits.values()), scores, owned)[:k]
+        prior = scores if scores is not None else self.popularity()
+        ranked = with_taste(list(hits.values()), prior, owned)[:k]
         out: list[Asked] = []
         facts: list[PickFacts] = []
         for pick, _ in ranked:
@@ -374,6 +386,10 @@ class ServedModel:
         for i, (sentence, how, _) in enumerate(answer(question, facts, titles, wording)):
             out[i] = Asked(out[i].pick, out[i].hit, out[i].parts, out[i].score, sentence, how)
         return out
+
+    def popularity(self) -> np.ndarray:
+        """Each game's plays in the training window: the order a question alone is fused with."""
+        return np.array([float(g.get("plays") or 0) for g in self.games], dtype=np.float64)
 
     def description(self, i: int, words: int = 25) -> str | None:
         """A game's short store description, at most `words` words (NFR-07's limit on quotes)."""

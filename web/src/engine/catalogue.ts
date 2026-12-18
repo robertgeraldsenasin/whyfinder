@@ -26,6 +26,8 @@ export interface CatalogueFile {
   cB: number;
   cPi: number;
   shards: { games: number; count: number; path: string };
+  /** The ask box's LSA space (ask.json, ask.bin), when the export shipped one. */
+  ask?: { dim: number; terms: number };
   names: { tags: string[]; genres: string[]; studios: string[] };
   games: {
     id: number[];

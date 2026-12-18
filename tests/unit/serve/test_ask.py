@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -44,7 +45,7 @@ def test_a_question_alone_retrieves_matching_games_with_grounded_sentences(
     r = client.post("/ask", json={"question": "roguelike horror", "k": 5})
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body["retrieval"] == "bm25+lsa"
+    assert body["retrieval"] == "bm25+lsa, fused with popularity by RRF"
     assert 1 <= len(body["picks"]) <= 5
     first = body["picks"][0]
     assert {m["term"] for m in first["matched"]} & {"roguelike", "horror"}
@@ -101,3 +102,27 @@ def test_the_slice_server_says_the_ask_box_needs_the_catalogue(served: ServedMod
 
 def test_ask_rejects_an_empty_question(client: TestClient) -> None:
     assert client.post("/ask", json={"question": ""}).status_code == 422
+
+
+def test_the_api_retrieves_with_the_space_the_browser_gets(catalogue: ServedModel) -> None:
+    from whyfinder.rag.games import Dense
+
+    assert catalogue.games_index is not None
+    assert isinstance(catalogue.games_index.dense, Dense)
+    goldens = json.loads((FIXTURE / "ask-goldens.json").read_text())
+    for q, ranked in goldens["hybrid"].items():
+        hits = catalogue.games_index.search(q, 10)
+        assert [h.game for h in hits] == [d for d, *_ in ranked]
+
+
+def test_a_catalogue_without_a_shipped_space_fits_one(tmp_path: Path) -> None:
+    import shutil
+
+    from whyfinder.rag.lsa import Lsa
+
+    copy = tmp_path / "catalogue"
+    shutil.copytree(FIXTURE, copy, ignore=shutil.ignore_patterns("ask.json", "ask.bin"))
+    model = ServedModel.load_catalogue(copy, PARAMS)
+    assert model.games_index is not None
+    assert isinstance(model.games_index.dense, Lsa)
+    assert model.games_index.search("roguelike horror")

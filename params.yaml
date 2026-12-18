@@ -32,6 +32,7 @@ catalogue:                # ADR-0022: the served catalogue, built offline; the b
   row_k: 100              # entries kept per row of M (the served model is the truncated one)
   shard_games: 128        # rows per file the browser fetches
   layout_neighbors: 8
+  lsa_dim: 64             # ADR-0023: the ask box's LSA space, shipped quantised to the browser
 graph:
   restart_alpha: 0.15
   push_eps: 1.0e-6

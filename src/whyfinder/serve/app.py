@@ -467,7 +467,9 @@ def create_app(
             picks=picks,
             liked_game_ids=[str(model.ids[j]) for j, _ in history],
             unknown_game_ids=[str(u) for u in unknown],
-            retrieval="bm25+lsa, fused with your taste by RRF" if history else "bm25+lsa",
+            retrieval="bm25+lsa, fused with your taste by RRF"
+            if history
+            else "bm25+lsa, fused with popularity by RRF",
             model_version=model.version,
         )
 

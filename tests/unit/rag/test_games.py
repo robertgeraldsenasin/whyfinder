@@ -5,7 +5,16 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from whyfinder.rag.games import build, document, field_tokens, with_taste
+from whyfinder.rag.games import (
+    build,
+    build_with_dense,
+    decode_dense,
+    document,
+    encode_dense,
+    field_tokens,
+    with_taste,
+)
+from whyfinder.rag.lsa import Lsa
 
 GAMES = [
     {
@@ -111,3 +120,43 @@ def test_taste_reorders_but_never_adds_or_returns_owned_games(index) -> None:  #
 def test_one_description_per_game() -> None:
     with pytest.raises(ValueError, match="one description"):
         build(GAMES, DESCRIPTIONS[:2])
+
+
+def test_the_shipped_space_round_trips_and_keeps_its_meaning(index) -> None:  # type: ignore[no-untyped-def]
+    assert isinstance(index.dense, Lsa)
+    meta, payload = encode_dense(index.dense, index.unit)
+    assert meta["dim"] == 4
+    assert meta["games"] == len(GAMES)
+    assert len(payload) == 4 * (len(meta["terms"]) + len(GAMES))
+    assert [index.dense.vocabulary[t] for t in meta["terms"]] == list(range(len(meta["terms"])))
+    dense = decode_dense(meta, payload)
+    # int8 costs a little precision and nothing else: the same directions, near-unit vectors.
+    docs = [document(field_tokens(g, d)) for g, d in zip(GAMES, DESCRIPTIONS, strict=True)]
+    exact, shipped = index.dense.embed(docs), dense.embed(docs)
+    assert np.all(np.sum(exact * shipped, axis=1) > 0.99)
+    assert np.allclose(np.linalg.norm(dense.unit, axis=1), 1.0, atol=0.03)
+    # Everything the browser reads is float32 or int8 already, so a second trip changes nothing.
+    again = decode_dense(*encode_dense(dense, dense.unit))  # type: ignore[arg-type]
+    assert np.array_equal(again.unit, dense.unit)
+    assert np.array_equal(again.components, dense.components)
+
+
+def test_search_with_the_shipped_space_finds_what_the_exact_one_does(index) -> None:  # type: ignore[no-untyped-def]
+    assert isinstance(index.dense, Lsa)
+    shipped = build_with_dense(
+        GAMES, DESCRIPTIONS, decode_dense(*encode_dense(index.dense, index.unit))
+    )
+    for q in ("cozy farming co-op", "roguelike action", "automation factories"):
+        assert {h.game for h in shipped.search(q)[:2]} == {h.game for h in index.search(q)[:2]}
+    hits = shipped.search("automation factories")
+    assert any(h.dense_rank is not None for h in hits)
+
+
+def test_a_shipped_space_must_fit_its_files(index) -> None:  # type: ignore[no-untyped-def]
+    assert isinstance(index.dense, Lsa)
+    meta, payload = encode_dense(index.dense, index.unit)
+    with pytest.raises(ValueError, match=r"ask\.bin is"):
+        decode_dense(meta, payload[:-1])
+    dense = decode_dense(meta, payload)
+    with pytest.raises(ValueError, match="one game vector per game"):
+        build_with_dense(GAMES[:5], DESCRIPTIONS[:5], dense)

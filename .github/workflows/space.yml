@@ -1,0 +1,122 @@
+# Deploys the API with the served catalogue and the ask box to a Hugging Face Docker Space, then
+# checks the Space answers (ADR-0008, ADR-0022, ADR-0023). Run by hand: Docker Spaces need a paid
+# Hugging Face plan (PRO or a paid organisation) since 2026, so the live demo is the static site,
+# which runs the same retrieval in the browser. Needs the HF_TOKEN secret (a write token); the
+# Space is <user>/whyfinder, created on the first run. Optional secrets WHYFINDER_ASK_LLM_URL, _KEY
+# and _MODEL become Space secrets, so a model rewords the ask box's answers (checked; ADR-0023).
+# Once the Space answers, the next Pages build points the site at it (pages.yml).
+name: space
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: space
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      SPACE_NAME: whyfinder
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+      - name: Hugging Face account
+        run: |
+          test -n "$HF_TOKEN" || { echo "::error::add the HF_TOKEN secret (a write token) to deploy"; exit 1; }
+          user=$(curl -fsS -H "Authorization: Bearer $HF_TOKEN" https://huggingface.co/api/whoami-v2 | jq -r .name)
+          test -n "$user" && test "$user" != null
+          host=$(echo "$user-$SPACE_NAME" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9-\n' '-')
+          echo "HF_USER=$user" >> "$GITHUB_ENV"
+          echo "SPACE_URL=https://$host.hf.space" >> "$GITHUB_ENV"
+          echo "Space: https://huggingface.co/spaces/$user/$SPACE_NAME, served at https://$host.hf.space"
+      - name: Fetch the served catalogue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rel=$(cat data/ci-release)
+          gh release download "$rel" --repo "$GITHUB_REPOSITORY" --pattern catalogue.tar.gz --dir /tmp/catalogue
+          tar -xzf /tmp/catalogue/catalogue.tar.gz -C web/public/data
+          ls web/public/data/catalogue
+      - name: Assemble the Space
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          mkdir -p space/web/public/data
+          cp -r pyproject.toml uv.lock src params.yaml space/
+          cp -r web/public/data/demo-slice.json web/public/data/reviews.json web/public/data/catalogue space/web/public/data/
+          sed "s/^ARG GIT_SHA=unknown$/ARG GIT_SHA=$SHA/" docker/Dockerfile.api > space/Dockerfile
+          cat > space/README.md <<README
+          ---
+          title: Whyfinder API
+          emoji: 🃏
+          colorFrom: red
+          colorTo: purple
+          sdk: docker
+          app_port: 8000
+          pinned: false
+          license: mit
+          short_description: Explainable Steam game picks with exact reasons
+          ---
+
+          # Whyfinder API
+
+          The API behind [Whyfinder](https://robertgeraldsenasin.github.io/whyfinder/): 13,000 Steam games,
+          picks with exact reasons (\`POST /recommend\`, \`POST /explain\`) and an ask box that retrieves games
+          for a question in your own words (\`POST /ask\`). OpenAPI at [/docs](./docs).
+
+          Built from commit $SHA of https://github.com/$GITHUB_REPOSITORY by its \`space\` workflow.
+          Data: Kaggle's Game Recommendations on Steam (CC0), FronkonGames' Steam Games Dataset (MIT) and
+          the UCSD Steam reviews (cite the papers in CITATION.cff).
+          README
+          sed -i 's/^          //' space/README.md
+          du -sh space
+      - name: Push to the Space
+        env:
+          ASK_URL: ${{ secrets.WHYFINDER_ASK_LLM_URL }}
+          ASK_KEY: ${{ secrets.WHYFINDER_ASK_LLM_KEY }}
+          ASK_MODEL: ${{ secrets.WHYFINDER_ASK_LLM_MODEL }}
+          SHA: ${{ github.sha }}
+        run: |
+          pip install --quiet "huggingface_hub>=0.34"
+          python3 - <<'PY'
+          import os
+          from huggingface_hub import HfApi
+
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          repo = f"{os.environ['HF_USER']}/{os.environ['SPACE_NAME']}"
+          api.create_repo(repo, repo_type="space", space_sdk="docker", exist_ok=True)
+          for key, env in (("WHYFINDER_ASK_LLM_URL", "ASK_URL"), ("WHYFINDER_ASK_LLM_KEY", "ASK_KEY"), ("WHYFINDER_ASK_LLM_MODEL", "ASK_MODEL")):
+              if os.environ.get(env):
+                  api.add_space_secret(repo, key, os.environ[env])
+          api.upload_folder(
+              repo_id=repo,
+              repo_type="space",
+              folder_path="space",
+              commit_message=f"Deploy {os.environ['SHA'][:7]}",
+              delete_patterns=["*"],
+          )
+          print("uploaded", repo)
+          PY
+      - name: Wait for the Space and check it
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS "$SPACE_URL/version" -o version.json && jq -e --arg sha "$(git rev-parse HEAD)" '.git_sha == $sha' version.json >/dev/null; then
+              break
+            fi
+            echo "building or starting (attempt $i)"; sleep 20
+          done
+          cat version.json
+          jq -e --arg sha "$(git rev-parse HEAD)" '.git_sha == $sha and .model_version == "blend-catalogue-1"' version.json
+          curl -fsS "$SPACE_URL/healthz" | jq -e '.status == "ok" or .status == "degraded"'
+          curl -fsS -X POST "$SPACE_URL/ask" -H 'content-type: application/json' \
+            -d '{"question": "cozy farming with friends", "k": 3}' | tee ask.json
+          jq -e '(.picks | length == 3) and (.picks[0].matched | length > 0)' ask.json
+          { echo "## Space"; echo "$SPACE_URL"; echo '```json'; cat version.json; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

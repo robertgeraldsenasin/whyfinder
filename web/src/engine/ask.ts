@@ -1,8 +1,9 @@
 /**
- * The ask box in the browser (ADR-0023): BM25 over the catalogue's games, fused with your taste by
- * reciprocal rank fusion, and one grounded sentence per pick. Twins of tokenize (rag/text.py), BM25
- * (rag/bm25.py), the game documents, with_taste (rag/games.py) and the template (rag/answer.py).
- * The API adds an LSA side and, optionally, a model's rewording; the browser keeps to words.
+ * The ask box in the browser (ADR-0023): BM25 (by words) and LSA (by meaning) over the catalogue's
+ * games, fused by reciprocal rank fusion, then fused with your taste, and one grounded sentence per
+ * pick. Twins of tokenize (rag/text.py), BM25 (rag/bm25.py), the game documents, the shipped LSA
+ * space, search and with_taste (rag/games.py) and the template (rag/answer.py). The API only adds,
+ * optionally, a model's rewording under the same checks.
  */
 import type { SliceGame } from './types';
 
@@ -50,6 +51,79 @@ export interface AskHit {
   game: number;
   score: number;
   matches: Match[];
+  /** 1-based rank on each side of the hybrid search; null where that side did not retrieve it. */
+  sparseRank?: number | null;
+  denseRank?: number | null;
+}
+
+/** ask.json, written with the catalogue (rag/games.encode_dense). */
+export interface DenseFile {
+  dim: number;
+  games: number;
+  terms: string[];
+  idf: number[];
+  scales: number[];
+}
+
+/** The shipped LSA space: int8 term directions with a scale per term, int8 game vectors (×1/127). */
+export class Dense {
+  readonly dim: number;
+  readonly games: number;
+  private vocabulary = new Map<string, number>();
+  private idf: Float64Array;
+  private components: Float64Array;
+  private unit: Float64Array;
+
+  constructor(meta: DenseFile, payload: ArrayBuffer | Uint8Array) {
+    const bytes = payload instanceof Uint8Array ? payload : new Uint8Array(payload);
+    const { dim, games, terms } = meta;
+    const expected = dim * (terms.length + games);
+    if (bytes.byteLength !== expected) throw new Error(`ask.bin is ${bytes.byteLength} bytes, expected ${expected}`);
+    if (meta.idf.length !== terms.length || meta.scales.length !== terms.length) throw new Error('ask.json lists one idf and one scale per term');
+    const ints = new Int8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    this.dim = dim;
+    this.games = games;
+    this.idf = Float64Array.from(meta.idf, (x) => Math.fround(x));
+    this.components = new Float64Array(terms.length * dim);
+    terms.forEach((t, i) => {
+      this.vocabulary.set(t, i);
+      const scale = Math.fround(meta.scales[i]);
+      for (let c = 0; c < dim; c++) this.components[i * dim + c] = ints[i * dim + c] * scale;
+    });
+    this.unit = new Float64Array(games * dim);
+    const offset = terms.length * dim;
+    for (let i = 0; i < games * dim; i++) this.unit[i] = ints[offset + i] / 127;
+  }
+
+  /** tf-idf (1 + ln count)·idf, projected onto the space, unit length (zeros for unknown words). */
+  embed(tokens: string[]): Float64Array {
+    const counts = new Map<number, number>();
+    for (const w of tokens) {
+      const t = this.vocabulary.get(w);
+      if (t !== undefined) counts.set(t, (counts.get(t) ?? 0) + 1);
+    }
+    const out = new Float64Array(this.dim);
+    for (const t of [...counts.keys()].sort((a, b) => a - b)) {
+      const w = (1 + Math.log(counts.get(t)!)) * this.idf[t];
+      for (let c = 0; c < this.dim; c++) out[c] += w * this.components[t * this.dim + c];
+    }
+    let norm = 0;
+    for (const x of out) norm += x * x;
+    norm = Math.sqrt(norm);
+    if (norm > 0) for (let c = 0; c < this.dim; c++) out[c] /= norm;
+    return out;
+  }
+
+  /** The cosine of each game with a unit question vector. */
+  cosines(q: Float64Array): Float64Array {
+    const out = new Float64Array(this.games);
+    for (let g = 0; g < this.games; g++) {
+      let s = 0;
+      for (let c = 0; c < this.dim; c++) s += this.unit[g * this.dim + c] * q[c];
+      out[g] = s;
+    }
+    return out;
+  }
 }
 
 /** BM25 with the Lucene idf, k1 = 1.2, b = 0.75 (rag/bm25.py). */
@@ -100,8 +174,13 @@ export class AskIndex {
   readonly bm25: Bm25;
   private fields: Record<Field, Set<string>>[];
 
-  constructor(games: SliceGame[], descriptions: string[]) {
+  constructor(
+    games: SliceGame[],
+    descriptions: string[],
+    readonly dense: Dense | null = null,
+  ) {
     if (games.length !== descriptions.length) throw new Error('one description per game');
+    if (dense && dense.games !== games.length) throw new Error('one LSA vector per game');
     const per = games.map((g, i) => fieldTokens(g, descriptions[i]));
     this.bm25 = new Bm25(per.map(documentOf));
     this.fields = per.map((f) => Object.fromEntries(FIELDS.map((k) => [k, new Set(f[k])])) as Record<Field, Set<string>>);
@@ -116,8 +195,8 @@ export class AskIndex {
     return out;
   }
 
-  /** The k best games for a question (positive BM25 only, ties by index), allowed ones only. */
-  search(question: string, k = 200, allowed: boolean[] | null = null): AskHit[] {
+  /** The k best games by words (positive BM25 only, ties by index), allowed ones only. */
+  keyword(question: string, k = 200, allowed: boolean[] | null = null): AskHit[] {
     const words = tokenize(question);
     if (!words.length) return [];
     const s = this.bm25.scores(words);
@@ -127,6 +206,30 @@ export class AskIndex {
     });
     docs.sort((a, b) => s[b] - s[a] || a - b);
     return docs.slice(0, k).map((d) => ({ game: d, score: s[d], matches: this.matches(d, words) }));
+  }
+
+  /** The k best games, BM25 and LSA fused by RRF (rag/games.GameIndex.search); by words alone when
+   * no LSA space was shipped. On the LSA side only games at least `minCosine` close count. */
+  search(question: string, k = 200, allowed: boolean[] | null = null, rrfK = 60, minCosine = 0.2): AskHit[] {
+    if (!this.dense) return this.keyword(question, k, allowed);
+    const words = tokenize(question);
+    if (!words.length) return [];
+    const sparse = this.keyword(question, k, allowed).map((h) => h.game);
+    const q = this.dense.embed(words);
+    const dense: number[] = [];
+    if (q.some((x) => x !== 0)) {
+      const cos = this.dense.cosines(q);
+      cos.forEach((v, d) => {
+        if (v >= minCosine && (!allowed || allowed[d])) dense.push(d);
+      });
+      dense.sort((a, b) => cos[b] - cos[a] || a - b);
+      dense.splice(k);
+    }
+    const sRank = new Map(sparse.map((d, r) => [d, r + 1]));
+    const dRank = new Map(dense.map((d, r) => [d, r + 1]));
+    return rrf([sparse, dense], rrfK)
+      .slice(0, k)
+      .map(([d, score]) => ({ game: d, score, matches: this.matches(d, words), sparseRank: sRank.get(d) ?? null, denseRank: dRank.get(d) ?? null }));
   }
 }
 

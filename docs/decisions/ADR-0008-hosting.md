@@ -1,7 +1,8 @@
 # ADR-0008: Hosting: static demo on GitHub Pages, optional live API
 
-- **Status:** Accepted (demo 2026-11-17; API settled by ADR-0019 on 2026-11-20; live mode 2026-11-23)
-- **Date:** 2026-11-17, amended 2026-11-23
+- **Status:** Accepted (demo 2026-11-17; API settled by ADR-0019 on 2026-11-20; live mode 2026-11-23;
+  the ask box static, a Space deploy kept ready, 2026-12-18)
+- **Date:** 2026-11-17, amended 2026-11-23 and 2026-12-18
 - **Deciders:** Robert Gerald Senasin
 
 ## Context
@@ -34,8 +35,26 @@ answers the Private Network Access preflight so the public page may call localho
 `WHYFINDER_CORS_ORIGINS` changes the list. Nothing else in the demo calls the API, so no host is
 needed and none is promised.
 
+**The ask box stays static; a hosted API is ready** (amended 2026-12-18, #115). The ask box
+(ADR-0023) was planned to be better on a server, with LSA beside BM25 and a model's wording. A
+Hugging Face Docker Space was the host, chosen over Render and Fly.io because its free CPU tier had
+16 GB of memory, which the catalogue's start-up indexing needed. Its first deploy was refused with
+HTTP 402: Hugging Face now runs Docker and Gradio Spaces on paid plans only, and only static Spaces
+stay free. So the demo stays on GitHub Pages, and the server-side retrieval moved into the
+browser instead. The export ships the ask box's LSA space with the catalogue (ADR-0023), so the
+browser fuses BM25 and LSA as the API does. Only a model's rewording still needs a server.
+
+`space.yml` is kept and is run by hand, for an account with a paid plan. It fetches the served
+catalogue, uploads the image's build context with the `HF_TOKEN` secret, passes optional model
+settings as Space secrets, and waits until the Space reports the commit it was built from and
+answers `/ask`. `pages.yml` points the ask box at the Space only if, at build time, the Space
+reports a catalogue model on `/version`. Otherwise the site is built with no API, and nothing tries
+to call one. When the API is configured but does not answer within 15 s, the browser answers and
+says so.
+
 ## Consequences
 
-The portfolio link never breaks; live explanations for arbitrary queries depend on the API host.
+The portfolio link never breaks, and the ask box needs no host. Live explanations for arbitrary
+queries, and model-worded answers, depend on an API host, which today means a paid plan.
 Model-written sentences need a local API and model, so the public page shows the template and the
 checker, and links to the steps for the rest.

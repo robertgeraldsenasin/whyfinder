@@ -9,7 +9,7 @@
  * and are fetched as needed. Every index that leaves the worker is a catalogue index; the slice's
  * games are all in the catalogue, so its indices are translated by game ID.
  */
-import { AskIndex, sentence, shares, withTaste } from './ask';
+import { AskIndex, Dense, type DenseFile, sentence, shares, withTaste } from './ask';
 import { CatalogueEngine, decodeCoplay } from './catalogue';
 import { Engine, type ModelRows } from './engine';
 import { neighbours, type Graph } from './graph';
@@ -21,6 +21,7 @@ import type { HistoryEntry } from './types';
 let core: Engine | null = null;
 let askIndex: Promise<AskIndex> | null = null;
 let catalogueBase: string | null = null;
+let catalogueAsk = false;
 let served: CatalogueEngine | null = null;
 /** Slice index → served index (identity without a catalogue). */
 let toServed: Int32Array = new Int32Array(0);
@@ -82,6 +83,7 @@ self.onmessage = async (event: MessageEvent<Request>) => {
         const t0 = performance.now();
         const base = req.catalogue.base;
         catalogueBase = base;
+        catalogueAsk = !!req.catalogue.file.ask;
         const coplay = decodeCoplay(await bytes(`${base}graph.bin`));
         served = new CatalogueEngine(req.catalogue.file, coplay, (path) => bytes(base + path));
         const index = new Map(served.gameIds.map((id, i) => [id, i]));
@@ -159,14 +161,25 @@ self.onmessage = async (event: MessageEvent<Request>) => {
       });
       post({ id: req.id, type: 'neighbours', rows });
     } else if (req.type === 'ask') {
-      // Built on first use: BM25 over every game's title, tags, genres, studios and description.
+      // Built on first use: BM25 over every game's title, tags, genres, studios and description,
+      // and the LSA space shipped with the catalogue; by words alone if that space is missing.
       askIndex ??= (async () => {
         let descriptions = m.games.map(() => '');
+        let dense: Dense | null = null;
         if (catalogueBase) {
-          const r = await fetch(`${catalogueBase}docs.json`);
-          if (r.ok) descriptions = ((await r.json()) as { docs: string[] }).docs;
+          const base = catalogueBase;
+          const [docs, space] = await Promise.all([
+            fetch(`${base}docs.json`).then((r) => (r.ok ? (r.json() as Promise<{ docs: string[] }>) : null)),
+            catalogueAsk
+              ? Promise.all([fetch(`${base}ask.json`).then((r) => r.json() as Promise<DenseFile>), bytes(`${base}ask.bin`)])
+                  .then(([meta, bin]) => new Dense(meta, bin))
+                  .catch(() => null)
+              : Promise.resolve(null),
+          ]);
+          if (docs) descriptions = docs.docs;
+          if (space && space.games === m.n) dense = space;
         }
-        return new AskIndex(m.games, descriptions);
+        return new AskIndex(m.games, descriptions, dense);
       })();
       const index = await askIndex;
       const history = req.history.map(([j, hours]) => [j, m.weight(hours)] as HistoryEntry);
@@ -180,8 +193,10 @@ self.onmessage = async (event: MessageEvent<Request>) => {
           for (let i = 0; i < m.n; i++) if (row[i] !== 0) scores[i] += x * row[i];
         }
       }
+      // An empty sky: the question is fused with popularity (plays in the training window).
+      const prior = scores ?? Float64Array.from(m.games, (g) => g.plays || 0);
       const byGame = new Map(hits.map((h) => [h.game, h]));
-      const ranked = withTaste(hits, scores, new Set(history.map(([j]) => j))).slice(0, req.k ?? 10);
+      const ranked = withTaste(hits, prior, new Set(history.map(([j]) => j))).slice(0, req.k ?? 10);
       const picks = ranked.map(([g]) => {
         const parts = history.map(([j, x]) => [j, x * m.mRow(j)[g]] as [number, number]).sort((a, b) => b[1] - a[1]);
         const total = scores ? scores[g] : 0;
@@ -197,7 +212,8 @@ self.onmessage = async (event: MessageEvent<Request>) => {
           writtenBy: 'template' as const,
         };
       });
-      post({ id: req.id, type: 'asked', result: { question: req.question, picks, retrieval: scores ? 'BM25, fused with your taste by RRF' : 'BM25', where: 'browser' } });
+      const by = index.dense ? 'BM25 + LSA' : 'BM25';
+      post({ id: req.id, type: 'asked', result: { question: req.question, picks, retrieval: `${by}, fused with ${scores ? 'your taste' : 'popularity'} by RRF`, where: 'browser' } });
     } else if (req.type === 'verify') {
       const result = e.verifyConstants((done, total) =>
         post({ id: req.id, type: 'progress', progress: { phase: 'pi', done, total } }),
