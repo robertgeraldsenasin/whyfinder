@@ -147,7 +147,8 @@ def test_export_reviews_cli(tmp_path: Path) -> None:
         json.dumps({"games": [{"id": 10, "title": "Ten"}, {"id": 20, "title": "Twenty"}]})
     )
     (tmp_path / "params.yaml").write_text(
-        "data: {user_salt: s, source: ucsd}\ndemo: {quotes_per_game: 2, terms_per_game: 4, reviews_per_game: 5}\n"
+        "data: {user_salt: s, source: ucsd}\n"
+        "demo: {quotes_per_game: 2, terms_per_game: 4, reviews_per_game: 5}\n"
     )
     old = Path.cwd()
     os.chdir(tmp_path)
