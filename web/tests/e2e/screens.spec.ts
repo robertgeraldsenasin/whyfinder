@@ -51,7 +51,7 @@ test('under the hood and architecture', async ({ page }) => {
   await page.waitForTimeout(1200);
   await shot(page, '07-hood-push');
   await page.getByRole('link', { name: 'Architecture' }).click();
-  await expect(page.getByRole('heading', { name: /7.8 million reviews/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /41 million recommendations/ })).toBeVisible();
   await page.waitForTimeout(600);
   await shot(page, '08-architecture');
 });

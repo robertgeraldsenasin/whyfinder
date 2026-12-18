@@ -119,8 +119,12 @@ validation tuning ([results/validation/](results/validation/)).
 
 ## Data and citation
 
-Steam data from the UCSD McAuley Lab (<https://cseweb.ucsd.edu/~jmcauley/datasets.html>), downloaded by
-script and never redistributed. Please cite the dataset papers listed in [CITATION.cff](CITATION.cff).
+Play data from Kaggle's [Game Recommendations on Steam](https://www.kaggle.com/datasets/antonkozyriev/game-recommendations-on-steam)
+(Anton Kozyriev, CC0) and game metadata from the [Steam Games Dataset](https://www.kaggle.com/datasets/fronkongames/steam-games-dataset)
+(Fronkon Games, MIT), since [ADR-0021](docs/decisions/ADR-0021-kaggle-catalogue.md). Player quotes and the
+v1 results come from the UCSD McAuley Lab's Steam data (<https://cseweb.ucsd.edu/~jmcauley/datasets.html>).
+Everything is downloaded by script and never redistributed. Please cite the dataset papers listed in
+[CITATION.cff](CITATION.cff).
 
 ## License
 

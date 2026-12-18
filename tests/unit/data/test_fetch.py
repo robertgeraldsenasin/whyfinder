@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import hashlib
 import io
+import zipfile
+from collections.abc import Mapping
 from pathlib import Path
 from typing import BinaryIO
 
@@ -11,6 +13,7 @@ from whyfinder.data import fetch as fetch_module
 from whyfinder.data.fetch import (
     ChecksumMismatchError,
     ChecksumMissingError,
+    CredentialsMissingError,
     DownloadError,
     download,
     fetch,
@@ -31,9 +34,13 @@ class FakeNet:
         self.body = body
         self.failures = failures
         self.calls: list[str] = []
+        self.headers: list[dict[str, str]] = []
 
-    def __call__(self, url: str, timeout: float) -> BinaryIO:
+    def __call__(
+        self, url: str, timeout: float, headers: Mapping[str, str] | None = None
+    ) -> BinaryIO:
         self.calls.append(url)
+        self.headers.append(dict(headers or {}))
         if self.failures > 0:
             self.failures -= 1
             raise ConnectionResetError("reset by peer")
@@ -136,5 +143,111 @@ def test_fetch_rejects_unknown_source(tmp_path: Path) -> None:
 def test_every_source_is_https_and_named_after_its_file() -> None:
     for source in SOURCES.values():
         assert source.url.startswith("https://")
-        assert source.url.endswith("/" + source.filename)
+        if source.members:
+            # Kaggle archives: a pinned version, and the version in the archive's name.
+            version = source.url.rsplit("datasetVersionNumber=", 1)[1]
+            assert source.filename.endswith(f"-v{version}.zip")
+        else:
+            assert source.url.endswith("/" + source.filename)
     assert fetch_module.CHUNK == 1 << 20
+
+
+def _zip(members: dict[str, bytes]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for name, body in members.items():
+            z.writestr(name, body)
+    return buf.getvalue()
+
+
+KAGGLE_MEMBERS = {
+    "recommendations.csv": b"app_id,helpful,funny,date,is_recommended,hours,user_id,review_id\n",
+    "games.csv": b"app_id,title\n",
+    "games_metadata.json": b'{"app_id": 1}\n',
+    "users.csv": b"user_id,products,reviews\n",
+}
+
+
+def test_fetch_extracts_and_verifies_archive_members(tmp_path: Path) -> None:
+    raw, sums = tmp_path / "raw", tmp_path / "checksums.txt"
+    net = FakeNet(_zip(KAGGLE_MEMBERS))
+    env = {"KAGGLE_API_TOKEN": "tok"}
+    first = fetch(raw, sums, ["recommendations"], record=True, opener=net, env=env)
+    assert [r.action for r in first] == ["recorded"] * 3
+    # Only the named members are kept, under the source's folder; the archive is gone.
+    assert sorted(p.name for p in (raw / "recommendations").iterdir()) == [
+        "games.csv",
+        "games_metadata.json",
+        "recommendations.csv",
+    ]
+    assert not (raw / SOURCES["recommendations"].filename).exists()
+    assert set(read_checksums(sums)) == {
+        f"recommendations/{m}" for m in ("recommendations.csv", "games.csv", "games_metadata.json")
+    }
+    assert net.headers == [{"Authorization": "Bearer tok"}]
+    second = fetch(raw, sums, ["recommendations"], opener=net, env=env)
+    assert [r.action for r in second] == ["kept"] * 3
+    assert len(net.calls) == 1
+
+
+def test_fetch_refetches_an_archive_when_one_member_is_corrupt(tmp_path: Path) -> None:
+    raw, sums = tmp_path / "raw", tmp_path / "checksums.txt"
+    net = FakeNet(_zip(KAGGLE_MEMBERS))
+    env = {"KAGGLE_USERNAME": "u", "KAGGLE_KEY": "k"}
+    fetch(raw, sums, ["recommendations"], record=True, opener=net, env=env)
+    (raw / "recommendations" / "games.csv").write_bytes(b"tampered")
+    result = fetch(raw, sums, ["recommendations"], opener=net, env=env)
+    assert [r.action for r in result] == ["downloaded"] * 3
+    assert net.headers[-1]["Authorization"].startswith("Basic ")
+
+
+def test_fetch_fails_when_an_archive_member_changed(tmp_path: Path) -> None:
+    raw, sums = tmp_path / "raw", tmp_path / "checksums.txt"
+    env = {"KAGGLE_API_TOKEN": "tok"}
+    fetch(
+        raw, sums, ["recommendations"], record=True, opener=FakeNet(_zip(KAGGLE_MEMBERS)), env=env
+    )
+    changed = {**KAGGLE_MEMBERS, "games.csv": b"app_id,title\n1,New\n"}
+    (raw / "recommendations" / "games.csv").unlink()
+    with pytest.raises(ChecksumMismatchError, match=r"recommendations/games\.csv"):
+        fetch(raw, sums, ["recommendations"], opener=FakeNet(_zip(changed)), env=env)
+
+
+def test_fetch_needs_kaggle_credentials(tmp_path: Path) -> None:
+    with pytest.raises(CredentialsMissingError, match="KAGGLE_API_TOKEN"):
+        fetch(tmp_path, tmp_path / "c.txt", ["catalogue"], record=True, opener=FakeNet(), env={})
+
+
+def test_an_archive_missing_a_member_is_an_error(tmp_path: Path) -> None:
+    net = FakeNet(_zip({"games.csv": b"x"}))
+    with pytest.raises(KeyError, match=r"games\.json"):
+        fetch(
+            tmp_path,
+            tmp_path / "c.txt",
+            ["catalogue"],
+            record=True,
+            opener=net,
+            env={"KAGGLE_API_TOKEN": "t"},
+        )
+
+
+def test_credentials_never_follow_a_redirect() -> None:
+    # urlopen marks credentials unredirected, so the storage host Kaggle redirects to never sees
+    # the token. Checked on the Request urllib builds, without a network.
+    import urllib.request
+
+    seen: list[urllib.request.Request] = []
+
+    def fake_urlopen(request: urllib.request.Request, timeout: float) -> BinaryIO:
+        seen.append(request)
+        return io.BytesIO(b"")
+
+    original = urllib.request.urlopen
+    urllib.request.urlopen = fake_urlopen  # type: ignore[assignment]
+    try:
+        urlopen("https://www.kaggle.com/x", 1.0, {"Authorization": "Bearer t"})
+    finally:
+        urllib.request.urlopen = original
+    (request,) = seen
+    assert request.unredirected_hdrs == {"Authorization": "Bearer t"}
+    assert "Authorization" not in request.headers

@@ -48,6 +48,20 @@ def version() -> None:
 @app.callback()
 def main() -> None:
     """Whyfinder command line."""
+    import os
+
+    if os.environ.get("WHYFINDER_PEAK") == "1":
+        # data.yml sets this: each stage reports its peak memory, so a stage near the runner's
+        # 16 GB shows up before it fails.
+        import atexit
+        import resource
+        import sys
+
+        def report() -> None:
+            peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6  # kB on Linux
+            print(f"peak memory {peak:.2f} GB: whyfinder {' '.join(sys.argv[1:])}", file=sys.stderr)
+
+        atexit.register(report)
 
 
 @data_app.command("fetch")
@@ -56,9 +70,13 @@ def data_fetch(
     checksums: Annotated[Path, typer.Option(help="sha256sum-style file.")] = CHECKSUMS,
     only: Annotated[list[str] | None, typer.Option(help="Fetch only these sources.")] = None,
     record: Annotated[bool, typer.Option(help="Record checksums for new files.")] = False,
+    params: ParamsOption = Path("params.yaml"),
 ) -> None:
     """Download the raw files and verify their SHA-256 (FR-01)."""
-    names = only or list(REQUIRED)
+    source = param(load_params(params), "data.source", str)
+    if source not in REQUIRED:
+        raise typer.BadParameter(f"unknown data.source {source!r}", param_hint="params.yaml")
+    names = only or list(REQUIRED[source])
     unknown = [n for n in names if n not in SOURCES]
     if unknown:
         raise typer.BadParameter(f"unknown source(s): {', '.join(unknown)}", param_hint="--only")
@@ -74,10 +92,15 @@ def data_parse(
     """Stream-parse the raw files into Parquet (FR-02)."""
     p = load_params(params)
     stats = pipeline.stage_parse(
-        RAW, INTERIM, workers=workers, tolerance=param(p, "data.parse_tolerance", float)
+        RAW,
+        INTERIM,
+        workers=workers,
+        tolerance=param(p, "data.parse_tolerance", float),
+        source=param(p, "data.source", str),
     )
     for name, s in stats.items():
-        typer.echo(f"{name}: {s['written']} rows, {s['malformed']} malformed of {s['lines']}")
+        if isinstance(s, dict):
+            typer.echo(f"{name}: {s['written']} rows, {s['malformed']} malformed of {s['lines']}")
 
 
 @data_app.command("clean")
@@ -213,7 +236,7 @@ def export_reviews(
     ids = [int(g["id"]) for g in games]
     t1 = pd.Timestamp(str(pipeline.read_json(SPLIT_JSON)["t1"]))
     meta = pd.read_parquet(
-        INTERIM / "reviews.parquet",
+        INTERIM / pipeline.QUOTE_REVIEWS[param(p, "data.source", str)],
         columns=["review_id", "username", "game", "hours", "date"],
         filters=[("game", "in", ids)],
     )

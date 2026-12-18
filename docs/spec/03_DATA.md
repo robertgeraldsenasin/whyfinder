@@ -1,5 +1,22 @@
 # 03 · Data
 
+**Since ADR-0021 the default catalogue is Kaggle's** (`data.source: kaggle`):
+
+| File (archive member) | Size | Used for |
+| --- | --- | --- |
+| `recommendations/recommendations.csv` (Game Recommendations on Steam v28, CC0) | 2.0 GB | Interactions: 41,154,794 reviews from 2010 to 2022 with hours, date and is_recommended; the 35,304,398 recommendations are kept |
+| `recommendations/games.csv`, `games_metadata.json` | 22 MB | 50,872 games: title, release date, price, rating; short description and tags |
+| `catalogue/games.json` (FronkonGames Steam Games Dataset v65, MIT) | 1.1 GB | 155,369 games to 2026: names, dates, prices, short descriptions, header images, studios, genres, categories, tags by votes, Steam review counts |
+| `steam_reviews.json.gz` (UCSD, below) | 1.3 GB | Player quotes only (`ucsd_reviews.parquet`, `review_text.parquet`) |
+
+Kaggle archives are fetched with `KAGGLE_API_TOKEN` (or `KAGGLE_USERNAME` and `KAGGLE_KEY`) at a
+pinned dataset version; each member is verified by SHA-256 after extraction. `parse` maps the
+recommendations onto the review columns below and joins the three metadata files into the catalogue
+(`src/whyfinder/data/kaggle.py`), adding `description`, `image`, `positive` and `negative`. Every
+later stage runs unchanged. The CI subsample is `data-ci-v2`, 2% of users.
+
+## The UCSD catalogue (v1, `data.source: ucsd`)
+
 Source: the UCSD McAuley Lab Steam datasets (<https://cseweb.ucsd.edu/~jmcauley/datasets.html>). The
 page lists 7,793,069 reviews, 2,567,538 users and 15,474 games across its Steam files.
 

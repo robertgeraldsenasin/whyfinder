@@ -25,10 +25,10 @@
   const ready = $derived(app.ready);
 
   const nodes = $derived<Node[]>([
-    { id: 'ucsd', lane: 0, col: 0, title: 'UCSD Steam data', detail: '1.3 GB, never committed', status: 'built', about: 'Version 2 reviews (dated, with hours played) and game metadata from the McAuley Lab. Downloaded by script on GitHub’s runners; the dataset papers are cited in CITATION.cff.', files: ['src/whyfinder/data/sources.py'] },
+    { id: 'data', lane: 0, col: 0, title: 'Steam data', detail: '41M recommendations', status: 'built', about: 'Kaggle’s Game Recommendations on Steam (41 million reviews to 2022, CC0) for who plays what, FronkonGames’ Steam Games Dataset (155,000 games to 2026, MIT) for what each game is, and the UCSD reviews for what players say. Downloaded by script with a Kaggle token on GitHub’s runners, never committed (ADR-0021).', files: ['src/whyfinder/data/sources.py', 'docs/decisions/ADR-0021-kaggle-catalogue.md'] },
     { id: 'fetch', lane: 0, col: 1, title: 'fetch', detail: 'SHA-256 verified', status: 'built', about: 'Downloads with retries and backoff; every byte is checked against data/checksums.txt, so a rebuild can never silently use different data.', files: ['src/whyfinder/data/fetch.py', 'data/checksums.txt'] },
-    { id: 'parse', lane: 0, col: 2, title: 'parse', detail: `${int(s.parse.reviews.lines)} lines`, status: 'built', about: 'Streams the Python-literal files line by line with ast.literal_eval in a bounded process pool; malformed lines are counted (limit 0.1%).', files: ['src/whyfinder/data/parse.py'] },
-    { id: 'clean', lane: 0, col: 3, title: 'clean', detail: `${int(s.clean.users)} users`, status: 'built', about: `Hashes usernames (salted SHA-256), dedupes (user, game) keeping the most hours (${int(s.clean.duplicates_removed)} duplicates), clips hours at the 99.9th percentile. Date coverage ${pct(s.clean.date_coverage, 1)}, hours coverage ${pct(s.clean.hours_coverage, 1)}.`, files: ['src/whyfinder/data/clean.py', 'src/whyfinder/data/contracts.py'] },
+    { id: 'parse', lane: 0, col: 2, title: 'parse', detail: `${int(s.parse.reviews.lines)} lines`, status: 'built', about: 'Streams the recommendations with pyarrow (recommended games only), joins three metadata files with the newer one winning, and decodes the 1 GB catalogue one game at a time. Malformed rows are counted (limit 0.1%).', files: ['src/whyfinder/data/kaggle.py', 'src/whyfinder/data/parse.py'] },
+    { id: 'clean', lane: 0, col: 3, title: 'clean', detail: `${int(s.clean.users)} users`, status: 'built', about: `Hashes user IDs (salted SHA-256, each distinct one once), dedupes (user, game) keeping the most hours (${int(s.clean.duplicates_removed)} duplicates), clips hours at the 99.9th percentile. Date coverage ${pct(s.clean.date_coverage, 1)}, hours coverage ${pct(s.clean.hours_coverage, 1)}.`, files: ['src/whyfinder/data/clean.py', 'src/whyfinder/data/contracts.py'] },
     { id: 'kcore', lane: 0, col: 4, title: `${s.kcore.k}-core`, detail: `${int(s.kcore.rows_out)} pairs`, status: 'built', about: `Repeatedly drops users and games with fewer than ${s.kcore.k} interactions (${s.kcore.passes} passes). Property-tested against a one-at-a-time reference on random graphs.`, files: ['src/whyfinder/data/kcore.py'] },
     { id: 'split', lane: 0, col: 5, title: 'time split', detail: `T1 ${s.split.t1}`, status: 'built', about: `Global time cut-offs: train ${int(s.split.rows.train)}, validation ${int(s.split.rows.valid)}, test ${int(s.split.rows.test)} (sealed until release), cold-start ${int(s.split.rows.cold)}. No test row predates T2.`, files: ['src/whyfinder/data/split.py', 'data/split.json'] },
     { id: 'slice', lane: 0, col: 6, title: 'demo slice', detail: 'top games and G', status: 'built', about: 'The most-played games with their co-play Gram matrix G (train only, recent play weighted most: ADR-0020), tags, developers, publishers and a deterministic star-map layout. Aggregates only: no user rows, no review text.', files: ['src/whyfinder/export/demo.py'] },
@@ -61,7 +61,7 @@
   const pos = (n: Node) => ({ x: 24 + n.col * ((W - 48 - NODE_W) / (COLS - 1)), y: 44 + n.lane * LANE_H });
 
   const edges: [string, string][] = [
-    ['ucsd', 'fetch'], ['fetch', 'parse'], ['parse', 'clean'], ['clean', 'kcore'], ['kcore', 'split'], ['split', 'slice'],
+    ['data', 'fetch'], ['fetch', 'parse'], ['parse', 'clean'], ['clean', 'kcore'], ['kcore', 'split'], ['split', 'slice'],
     ['slice', 'py'], ['py', 'goldens'], ['goldens', 'gate'],
     ['worker', 'ease'], ['ease', 'push'], ['push', 'blend'], ['blend', 'dpp'], ['dpp', 'explain'], ['explain', 'ui'],
     ['slice', 'worker'], ['goldens', 'dpp'],
@@ -90,7 +90,7 @@
         app.history = ['Portal 2', 'Half-Life 2', 'Undertale'].map((t) => ({ index: g.findIndex((x) => x.title === t), hours: 20 })).filter((h) => h.index >= 0);
       }
       if (kind === 'request') await app.find();
-      const path = kind === 'request' ? ['worker', 'ease', 'push', 'blend', 'dpp', 'explain', 'ui'] : ['ucsd', 'fetch', 'parse', 'clean', 'kcore', 'split', 'slice', 'py', 'goldens'];
+      const path = kind === 'request' ? ['worker', 'ease', 'push', 'blend', 'dpp', 'explain', 'ui'] : ['data', 'fetch', 'parse', 'clean', 'kcore', 'split', 'slice', 'py', 'goldens'];
       for (const id of path) {
         active = id;
         if (!pinned) chosen = id;
@@ -114,7 +114,7 @@
     <div class="head">
       <div>
         <p class="micro">System architecture</p>
-        <h2 id="arch-title">From 7.8 million reviews to a reason you can check</h2>
+        <h2 id="arch-title">From 41 million recommendations to a reason you can check</h2>
       </div>
       <div class="actions">
         <button class="btn primary" disabled={!!replaying || !app.ready} onclick={() => replay('request')}>Replay a request</button>

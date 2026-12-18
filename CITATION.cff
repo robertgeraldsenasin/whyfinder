@@ -23,3 +23,17 @@ references:
     authors: [{family-names: Pathak, given-names: Apurva}, {family-names: Gupta, given-names: Kshitiz}, {family-names: McAuley, given-names: Julian}]
     conference: {name: "SIGIR"}
     year: 2017
+  - type: dataset
+    title: "Game Recommendations on Steam"
+    authors: [{family-names: Kozyriev, given-names: Anton}]
+    url: "https://www.kaggle.com/datasets/antonkozyriev/game-recommendations-on-steam"
+    license: CC0-1.0
+    version: "28"
+    year: 2024
+  - type: dataset
+    title: "Steam Games Dataset"
+    authors: [{name: "Fronkon Games"}]
+    url: "https://www.kaggle.com/datasets/fronkongames/steam-games-dataset"
+    license: MIT
+    version: "65"
+    year: 2026
