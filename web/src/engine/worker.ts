@@ -12,6 +12,7 @@
 import { AskIndex, Dense, type DenseFile, sentence, shares, withTaste } from './ask';
 import { CatalogueEngine, decodeCoplay } from './catalogue';
 import { Engine, type ModelRows } from './engine';
+import { fetchBytes } from './fetch';
 import { neighbours, type Graph } from './graph';
 import { push } from './ppr';
 import type { Hub, Request, Response } from './protocol';
@@ -63,11 +64,7 @@ function hubsOf(graph: Graph, games: { x: number; y: number }[]): Hub[] {
   return hubs;
 }
 
-async function bytes(url: string): Promise<ArrayBuffer> {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
-  return r.arrayBuffer();
-}
+const bytes = (url: string): Promise<ArrayBuffer> => fetchBytes(url);
 
 /** The model recommendations come from. */
 const model = (): ModelRows & { explain: Engine['explain'] | CatalogueEngine['explain']; weight(h: number): number } => served ?? core!;
@@ -169,9 +166,12 @@ self.onmessage = async (event: MessageEvent<Request>) => {
         if (catalogueBase) {
           const base = catalogueBase;
           const [docs, space] = await Promise.all([
-            fetch(`${base}docs.json`).then((r) => (r.ok ? (r.json() as Promise<{ docs: string[] }>) : null)),
+            // Without descriptions or the LSA space the box still answers, by titles and tags.
+            fetchBytes(`${base}docs.json`)
+              .then((b) => JSON.parse(new TextDecoder().decode(b)) as { docs: string[] })
+              .catch(() => null),
             catalogueAsk
-              ? Promise.all([fetch(`${base}ask.json`).then((r) => r.json() as Promise<DenseFile>), bytes(`${base}ask.bin`)])
+              ? Promise.all([bytes(`${base}ask.json`).then((b) => JSON.parse(new TextDecoder().decode(b)) as DenseFile), bytes(`${base}ask.bin`)])
                   .then(([meta, bin]) => new Dense(meta, bin))
                   .catch(() => null)
               : Promise.resolve(null),
@@ -181,7 +181,12 @@ self.onmessage = async (event: MessageEvent<Request>) => {
         }
         return new AskIndex(m.games, descriptions, dense);
       })();
-      const index = await askIndex;
+      // A failed build is not kept: the next question builds again.
+      const building = askIndex;
+      const index = await building.catch((error: unknown) => {
+        if (askIndex === building) askIndex = null;
+        throw error;
+      });
       const history = req.history.map(([j, hours]) => [j, m.weight(hours)] as HistoryEntry);
       if (served) await served.ensure(history.map(([j]) => j));
       const hits = index.search(req.question, 200, req.allowed ?? null);

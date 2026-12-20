@@ -10,8 +10,8 @@ demo's for the same games; without it the API serves the demo slice (ADR-0019) a
 | --- | --- | --- |
 | `POST /recommend` | `liked_game_ids` (1–50 Steam app IDs as strings) and/or `query` (≤ 300 chars); `k` (1–20, default 10); `filters` {`tags`, `max_price`, `year_min`, `year_max`}; `diversity` (bool, default true; false gives the relevance-only top k) | `items`: [{`game_id`, `title`, `score`, `rank`, `kept_for_variety`, `top_reason`}]; `liked_game_ids` (the ones used); `unknown_game_ids`; `unresolved_terms`; `model_version` |
 | `POST /explain` | the same taste fields; `game_id` | `score`, `rank` (null if not picked); `attributions`: [{`game_id`, `title`, `contribution`, `share`, `ease_part`, `ppr_part`}]; `counterfactual` {`removed_game_ids`, `guarantee`: `irreducible` \| `exact_min` \| `not_in_picks`, `pipeline_runs`}; `paths` [{`via`, `label`, `from_game_id`, `weight`}]; `kept_for_variety`; `claims` (verified); `checker` {`passed`, `fallback_used`, `reasons`} |
-| `POST /ask` | `question` (1–300 chars); `liked_game_ids` (0–50); `k` (1–20, default 10) | `picks`: [{`game_id`, `title`, `rank`, `sentence`, `written_by`: `template` \| `model`, `matched` [{`term`, `fields`}], `reasons` [{`game_id`, `title`, `share`}], `newer_than_play_data`, `description` (≤ 25 words), `sparse_rank`, `dense_rank`}]; `liked_game_ids`; `unknown_game_ids`; `retrieval`; `model_version`. 503 when the server serves the slice: the ask box needs the catalogue (ADR-0023) |
-| `GET /search?q=` | 1–100 characters | up to 10 catalogue titles: those starting with `q`, then those containing it |
+| `POST /ask` | `question` (1–300 chars, not only spaces, tabs or line breaks); `liked_game_ids` (0–50); `k` (1–20, default 10) | `picks`: [{`game_id`, `title`, `rank`, `sentence`, `written_by`: `template` \| `model`, `matched` [{`term`, `fields`}], `reasons` [{`game_id`, `title`, `share`}], `newer_than_play_data`, `description` (≤ 25 words), `sparse_rank`, `dense_rank`}]; `liked_game_ids`; `unknown_game_ids`; `retrieval`; `model_version`. 503 when the server serves the slice: the ask box needs the catalogue (ADR-0023) |
+| `GET /search?q=` | 1–100 characters | up to 10 catalogue titles for what was typed, as the site finds them (ADR-0025, ADR-0026): the same words first, then a title's start, its words in any order or its initials ("gta v", "rdr2"), the more played first; then one typo. Case, accents, ™, punctuation and roman numerals are ignored |
 | `GET /reviews?q=&game_id=&k=` | 1–200 characters; optional game; `k` 1–20 (default 5) | review quotes ranked by RRF over BM25 and LSA vectors in HNSW, each with `chunk_id`, `game_id`, `title`, `text`, `hours`, `year`, `score`, `bm25_rank`, `dense_rank`; 503 if the server has no review index |
 | `GET /healthz` | — | `status`, `artifacts`, `index` (`ok` once the review index is built, `not_built` without reviews), `llm` (`off` with no model, `ok`, or `down`, which makes `status` `degraded` while template explanations are still served) |
 | `GET /version` | — | git SHA, model version, data version, SHA-256 of the slice and params |
@@ -22,7 +22,7 @@ filters, and anything else comes back in `unresolved_terms`.
 
 **Status codes:** 400 when a body is not valid JSON; 404 when no liked game (from IDs or the query) is in the catalogue, or the game to
 explain is not; 409 when the game to explain is one of the liked games; 413 for bodies over 16 KB;
-422 when the body does not match the schema (the problem lists each error); 429 over the rate limit.
+422 when the body does not match the schema (the problem lists each error), including a `question` or `query` of only spaces, tabs or line breaks; 429 over the rate limit.
 Inputs are strict: `"2010"` is not a year and `1` is not `true`, though `2010.0` is an integer, as
 in JSON Schema.
 

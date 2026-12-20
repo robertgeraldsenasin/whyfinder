@@ -6,7 +6,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { CatalogueEngine, type CatalogueFile, decodeCoplay, decodeShard, expandGames } from './catalogue';
+import { CatalogueEngine, type CatalogueFile, DENSE_ROWS, decodeCoplay, decodeShard, expandGames } from './catalogue';
 import { confidence } from './blend';
 import type { HistoryEntry } from './types';
 
@@ -72,6 +72,34 @@ describe('the served catalogue', () => {
     await engine.ensure([0, 1, 0]);
     await engine.ensure([1]);
     expect(fetched).toEqual(['rows/000.bin']);
+  });
+
+  it('fetches a shard again after a failed fetch, not never', async () => {
+    let calls = 0;
+    const flaky = new CatalogueEngine(file, decodeCoplay(buffer('graph.bin')), async (path) => {
+      if (++calls === 1) throw new Error('offline');
+      return buffer(path);
+    });
+    await expect(flaky.ensure([0])).rejects.toThrow('offline');
+    await flaky.ensure([0]);
+    expect(flaky.row(0).cols.length).toBeGreaterThan(0);
+    expect(calls).toBe(2);
+  });
+
+  it('keeps only the most recently used dense rows, and they stay right', async () => {
+    const all = Array.from({ length: file.n }, (_, j) => j);
+    await engine.ensure(all);
+    const first = Array.from(engine.mRow(1, 0.5));
+    const kept = engine.mRow(2, 0.25);
+    // A slider dragged through many β values: far more rows than are kept.
+    for (let t = 0; t < DENSE_ROWS * 2; t++) {
+      engine.mRow(t % file.n, 0.001 * t);
+      engine.mRow(2, 0.25);
+    }
+    expect(engine.denseKept).toBeLessThanOrEqual(DENSE_ROWS);
+    // Used all along, so still the same array; evicted long ago, so rebuilt with the same values.
+    expect(engine.mRow(2, 0.25)).toBe(kept);
+    expect(Array.from(engine.mRow(1, 0.5))).toEqual(first);
   });
 
   it('refuses a truncated shard', () => {

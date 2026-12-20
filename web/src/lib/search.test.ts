@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { SliceGame } from '../engine/types';
 import { titleIndex, TitleIndex, titleWords, withinOne } from './search';
@@ -104,5 +105,21 @@ describe('finding a game by what people type', () => {
 
   it('is built once per list of games', () => {
     expect(titleIndex(games)).toBe(titleIndex(games));
+  });
+});
+
+describe('the shared goldens (src/whyfinder/serve/titles.py reads the same file)', () => {
+  const goldens = JSON.parse(readFileSync(new URL('./__fixtures__/searches.json', import.meta.url), 'utf8')) as {
+    games: { title: string; plays: number; reviews: number }[];
+    cases: { q: string; hits: string[]; find: string | null; exact: string | null }[];
+  };
+  const shared = goldens.games.map((g, i) => ({ id: 1000 + i, tags: [], genres: [], year: 2020, price: 0, ...g }) as unknown as SliceGame);
+  const twin = new TitleIndex(shared);
+  const name = (i: number | null) => (i === null ? null : shared[i].title);
+
+  it.each(goldens.cases)('$q', ({ q, hits, find, exact }) => {
+    expect(twin.search(q, 6).map((i) => shared[i].title)).toEqual(hits);
+    expect(name(twin.find(q))).toBe(find);
+    expect(name(twin.exact(q))).toBe(exact);
   });
 });

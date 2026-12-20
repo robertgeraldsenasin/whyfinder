@@ -24,6 +24,9 @@ def _integral(value: object) -> object:
 # Bounds go before the validator so the JSON schema states them as minimum and maximum.
 Year = Annotated[int, Field(ge=1970, le=2100), BeforeValidator(_integral)]
 Count = Annotated[int, Field(ge=1, le=20), BeforeValidator(_integral)]
+# Words in your own words: something besides spaces, tabs and line breaks. The class is spelled out
+# so the schema's regex and the server's read the same characters as blank.
+Words = Annotated[str, Field(min_length=1, max_length=300, pattern=r"[^ \t\n\r]")]
 
 
 class FiltersIn(BaseModel):
@@ -52,7 +55,7 @@ class Liked(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, json_schema_extra=NEED_A_TASTE)
 
     liked_game_ids: list[GameId] = Field(default_factory=list, max_length=50)
-    query: str | None = Field(default=None, min_length=1, max_length=300)
+    query: Words | None = None
     filters: FiltersIn = Field(default_factory=FiltersIn)
 
     @model_validator(mode="after")
@@ -226,7 +229,7 @@ class AskIn(BaseModel):
 
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    question: str = Field(min_length=1, max_length=300, examples=["cozy co-op farming under $20"])
+    question: Words = Field(examples=["cozy co-op farming under $20"])
     liked_game_ids: list[GameId] = Field(default_factory=list, max_length=50)
     k: Count = 10
 

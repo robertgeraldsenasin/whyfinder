@@ -100,8 +100,15 @@ def test_the_slice_server_says_the_ask_box_needs_the_catalogue(served: ServedMod
     assert r.headers["content-type"].startswith("application/problem+json")
 
 
-def test_ask_rejects_an_empty_question(client: TestClient) -> None:
-    assert client.post("/ask", json={"question": ""}).status_code == 422
+@pytest.mark.parametrize("question", ["", "   ", "\t\n", " \r\n "])
+def test_ask_rejects_an_empty_or_blank_question(client: TestClient, question: str) -> None:
+    r = client.post("/ask", json={"question": question})
+    assert r.status_code == 422
+    assert r.json()["errors"][0]["loc"] == ["body", "question"]
+
+
+def test_ask_takes_a_question_with_spaces_around_it(client: TestClient) -> None:
+    assert client.post("/ask", json={"question": "  co-op  "}).status_code == 200
 
 
 def test_the_api_retrieves_with_the_space_the_browser_gets(catalogue: ServedModel) -> None:

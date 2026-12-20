@@ -6,13 +6,30 @@ import type { ModelFile, Slice } from '../engine/types';
 type Pending = { resolve: (r: Response) => void; reject: (e: Error) => void; onProgress?: (p: Progress) => void };
 type Body<T> = T extends unknown ? Omit<T, 'id'> : never;
 
+/** The part of a Worker the client uses, so tests can stand in for one. */
+export type WorkerLike = Pick<Worker, 'postMessage' | 'terminate'> & {
+  onmessage: ((event: MessageEvent<Response>) => void) | null;
+  onerror: ((event: ErrorEvent | Event) => void) | null;
+  onmessageerror: ((event: MessageEvent) => void) | null;
+};
+
 export class EngineClient {
-  private worker: Worker;
+  private worker: WorkerLike;
   private next = 1;
   private pending = new Map<number, Pending>();
+  /** Why the worker can no longer answer, once it cannot (#124). */
+  private broken: Error | null = null;
 
-  constructor() {
-    this.worker = new Worker(new URL('../engine/worker.ts', import.meta.url), { type: 'module' });
+  constructor(worker?: WorkerLike) {
+    this.worker = worker ?? (new Worker(new URL('../engine/worker.ts', import.meta.url), { type: 'module' }) as unknown as WorkerLike);
+    // A worker that fails to load (its script gone after a redeploy) or dies only says so here:
+    // without this every waiting call, and the page with it, would wait forever.
+    this.worker.onerror = (event) => {
+      event.preventDefault?.();
+      const detail = 'message' in event && event.message ? `: ${event.message}` : '';
+      this.fail(new Error(`The engine stopped${detail}. Reload the page to start it again.`));
+    };
+    this.worker.onmessageerror = () => this.fail(new Error('The engine sent a reply that could not be read.'));
     this.worker.onmessage = (event: MessageEvent<Response>) => {
       const msg = event.data;
       const p = this.pending.get(msg.id);
@@ -27,11 +44,27 @@ export class EngineClient {
     };
   }
 
+  /** Every waiting call fails with the reason, and so does every later one. */
+  private fail(error: Error): void {
+    this.broken ??= error;
+    const waiting = [...this.pending.values()];
+    this.pending.clear();
+    for (const p of waiting) p.reject(this.broken);
+    this.worker.terminate();
+  }
+
   private call(body: Body<Request>, onProgress?: (p: Progress) => void): Promise<Response> {
+    if (this.broken) return Promise.reject(this.broken);
     const id = this.next++;
     return new Promise((resolve, reject) => {
       this.pending.set(id, { resolve, reject, onProgress });
-      this.worker.postMessage({ ...body, id } as Request);
+      try {
+        this.worker.postMessage({ ...body, id } as Request);
+      } catch (error) {
+        // A body the structured clone cannot copy.
+        this.pending.delete(id);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      }
     });
   }
 

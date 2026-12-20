@@ -3,6 +3,7 @@ import { type CatalogueFile, expandGames } from '../engine/catalogue';
 import type { Explained } from '../engine/engine';
 import type { AskResult, Progress, ReadyInfo } from '../engine/protocol';
 import type { ModelFile, Slice } from '../engine/types';
+import { fetchJson } from '../engine/fetch';
 import { EngineClient } from './engine-client';
 import { apiBase, askRemote } from './api';
 import type { Evidence } from './evidence';
@@ -10,6 +11,9 @@ import { type Memory, readMemory, readShare, shareUrl, withoutShare, writeMemory
 import { allowedMask, type Filters, merge, NO_FILTERS, parseQuery } from './query';
 import { settings } from './settings.svelte';
 import { toasts } from './toast.svelte';
+
+/** What went wrong, in a sentence. */
+const reason = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 export type View = 'discover' | 'hood' | 'architecture';
 
@@ -184,7 +188,8 @@ class AppState {
       }
       this.asked = await this.client.ask(question, history, allowed);
     } catch (error) {
-      this.error = error instanceof Error ? error.message : String(error);
+      // The page stays as it was: say what went wrong, and offer to ask again (#124).
+      toasts.show(`That question could not be answered: ${reason(error)}`, { label: 'Ask again', run: () => void this.ask(question) });
     } finally {
       this.asking = false;
     }
@@ -213,12 +218,10 @@ class AppState {
     try {
       const catalogueBase = `${base}data/catalogue/`;
       const [slice, model, catalogue] = await Promise.all([
-        fetch(`${base}data/demo-slice.json`).then((r) => r.json() as Promise<Slice>),
-        fetch(`${base}data/model.json`).then((r) => r.json() as Promise<ModelFile>),
+        fetchJson<Slice>(`${base}data/demo-slice.json`),
+        fetchJson<ModelFile>(`${base}data/model.json`),
         // The served catalogue (ADR-0022) is optional: without it the slice serves, as before.
-        fetch(`${catalogueBase}catalogue.json`)
-          .then((r) => (r.ok && (r.headers.get('content-type') ?? '').includes('json') ? (r.json() as Promise<CatalogueFile>) : null))
-          .catch(() => null),
+        fetchJson<CatalogueFile>(`${catalogueBase}catalogue.json`).catch(() => null),
       ]);
       this.catalogue = catalogue;
       // Every index in the app is an index into the games served: the catalogue's when there is one.
@@ -244,7 +247,7 @@ class AppState {
         .then((ev) => (this.evidence = ev))
         .catch(() => (this.evidence = null));
     } catch (error) {
-      this.error = error instanceof Error ? error.message : String(error);
+      this.error = reason(error);
     }
   }
 
@@ -427,7 +430,8 @@ class AppState {
       this.resultFor = key;
       this.selected = sameGames ? Math.min(this.selected, result.picks.length - 1) : 0;
     } catch (error) {
-      this.error = error instanceof Error ? error.message : String(error);
+      // The last hand stays, marked out of date: say why, and offer to deal again (#124).
+      toasts.show(`The hand could not be dealt: ${reason(error)}`, { label: 'Try again', run: () => void this.find() });
     } finally {
       this.running = false;
     }
@@ -435,8 +439,13 @@ class AppState {
 
   async verify(): Promise<void> {
     if (!this.client || this.verified) return;
-    this.verified = await this.client.verify((p) => (this.progress = p));
-    this.progress = null;
+    try {
+      this.verified = await this.client.verify((p) => (this.progress = p));
+    } catch (error) {
+      toasts.show(`The check could not finish: ${reason(error)}`, { label: 'Try again', run: () => void this.verify() });
+    } finally {
+      this.progress = null;
+    }
   }
 }
 

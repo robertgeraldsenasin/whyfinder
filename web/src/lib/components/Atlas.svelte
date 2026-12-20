@@ -1659,8 +1659,12 @@
     displayFont = fonts.getPropertyValue('--font-display') || displayFont;
     posterFont = fonts.getPropertyValue('--font-poster') || posterFont;
     resize();
+    // The page changed size. A phone's first paint can be wider than its screen for a moment (a
+    // wordmark before its font arrives) and then narrow without a resize event: follow it, or the sky
+    // stays sized, framed and clipped for a window that is gone.
     const ro = new ResizeObserver(() => {
-      measureStage();
+      if (window.innerWidth !== width || window.innerHeight !== height) resize();
+      else measureStage();
       wake();
     });
     ro.observe(document.body);

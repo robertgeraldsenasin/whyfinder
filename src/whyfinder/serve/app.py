@@ -475,7 +475,7 @@ def create_app(
 
     @app.get("/search", response_model=s.SearchOut, responses=SMALL_ERRORS)
     def search(q: Annotated[str, Query(min_length=1, max_length=100)]) -> s.SearchOut:
-        """Up to ten catalogue titles: those starting with q, then those containing it."""
+        """Up to ten catalogue titles for what was typed: words in any order, initials, one typo."""
         hits = [
             s.SearchHit(
                 game_id=str(model.ids[i]), title=model.title(i), year=model.games[i].get("year")

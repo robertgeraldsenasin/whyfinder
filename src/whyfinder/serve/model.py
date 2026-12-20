@@ -33,6 +33,7 @@ from whyfinder.rag.reviews import ReviewIndex
 from whyfinder.rag.reviews import build as build_reviews
 from whyfinder.rerank.dpp import SparseVector, tfidf_vectors
 from whyfinder.rerank.pipeline import Recommendation, recommend
+from whyfinder.serve.titles import title_index
 
 MODEL_VERSION = "blend-slice-1"
 CATALOGUE_MODEL_VERSION = "blend-catalogue-1"
@@ -334,17 +335,9 @@ class ServedModel:
         )
 
     def search(self, q: str, limit: int = 10) -> list[int]:
-        """Titles starting with q, then containing it; ties to the most reviewed, then by ID."""
-        want = q.strip().lower()
-        if not want:
-            return []
-        scored = []
-        for i, g in enumerate(self.games):
-            title = str(g["title"]).lower()
-            at = title.find(want)
-            if at >= 0:
-                scored.append((0 if at == 0 else 1, -int(g.get("plays") or 0), self.ids[i], i))
-        return [i for *_, i in sorted(scored)[:limit]]
+        """Titles for what people type, as the demo finds them: "gta v", "dark souls 3", "rdr2",
+        one typo; the same words first, then the more played (ADR-0025)."""
+        return title_index(self.games).search(q, limit)
 
     def node_label(self, node: int | None) -> str:
         return "" if node is None else self.model.graph.names[node]
