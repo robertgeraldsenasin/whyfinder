@@ -5,6 +5,10 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- A pinned Kaggle version that is no longer served (FronkonGames' v65 answered 404 on 2026-12-20) now fails the fetch with the current version and the versions Kaggle lists, instead of a bare 404 (ADR-0021, #130).
+
 ### Added
 
 - Quality of life (ADR-0025, #122, FR-26 to FR-28, FR-23):

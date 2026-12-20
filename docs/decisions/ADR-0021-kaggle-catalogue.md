@@ -87,5 +87,11 @@ That leaves about 2 GB of headroom: a larger dataset needs cleaning done in chun
   (or `KAGGLE_USERNAME` and `KAGGLE_KEY`) as repository secrets.
 - New FronkonGames versions are not picked up by themselves: bumping the pinned version is a
   reviewed change, with new checksums.
+- Older FronkonGames versions do not stay downloadable. Version 65 answered 404 on 2026-12-20, a
+  week after it was published, and so a pin can expire under a data run or a release (#130). A
+  pinned version that answers 404 now fails with `VersionGoneError`, naming the current version and
+  the versions Kaggle lists. The pin then moves to the newest version, which is the one most likely
+  to stay downloadable and the closest to the catalogue already served. Its new checksums are
+  recorded by a data run, and the served catalogue is rebuilt from it.
 - Attribution: CITATION.cff and the README credit both datasets. FronkonGames' descriptions come
   from the Steam store, so only short, trimmed descriptions are kept and shown.

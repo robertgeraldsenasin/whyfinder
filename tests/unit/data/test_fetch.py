@@ -15,6 +15,7 @@ from whyfinder.data.fetch import (
     ChecksumMissingError,
     CredentialsMissingError,
     DownloadError,
+    VersionGoneError,
     download,
     fetch,
     read_checksums,
@@ -251,3 +252,80 @@ def test_credentials_never_follow_a_redirect() -> None:
     (request,) = seen
     assert request.unredirected_hdrs == {"Authorization": "Bearer t"}
     assert "Authorization" not in request.headers
+
+
+class KaggleGone:
+    """A Kaggle whose pinned version answers 404, and whose view endpoint says what exists."""
+
+    def __init__(self, view: bytes | None) -> None:
+        self.view = view
+        self.calls: list[str] = []
+
+    def __call__(
+        self, url: str, timeout: float, headers: Mapping[str, str] | None = None
+    ) -> BinaryIO:
+        import urllib.error
+
+        self.calls.append(url)
+        if "/view/" in url and self.view is not None:
+            return io.BytesIO(self.view)
+        raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)  # type: ignore[arg-type]
+
+
+def test_a_vanished_kaggle_pin_names_the_versions_that_exist(tmp_path: Path) -> None:
+    view = (
+        b'{"currentVersionNumber": 67, "versions": ['
+        b'{"versionNumber": 66, "creationDate": "2026-12-19T10:00:00Z"},'
+        b'{"versionNumber": 67, "creationDate": "2026-12-20T10:00:00Z"}]}'
+    )
+    net = KaggleGone(view)
+    with pytest.raises(VersionGoneError) as caught:
+        fetch(
+            tmp_path,
+            tmp_path / "c.txt",
+            ["catalogue"],
+            record=True,
+            opener=net,
+            sleep=lambda _: None,
+            env={"KAGGLE_API_TOKEN": "t"},
+        )
+    message = str(caught.value)
+    assert "fronkongames/steam-games-dataset version 65 is no longer on Kaggle" in message
+    assert "the current version is 67; listed: v67 (2026-12-20), v66 (2026-12-19)" in message
+    assert (
+        net.calls[-1]
+        == "https://www.kaggle.com/api/v1/datasets/view/fronkongames/steam-games-dataset"
+    )
+    # The original 404 stays attached, and so the error is still a DownloadError.
+    assert isinstance(caught.value, DownloadError)
+    assert isinstance(caught.value.__cause__, DownloadError)
+
+
+def test_a_vanished_pin_still_fails_clearly_when_kaggle_does_not_say(tmp_path: Path) -> None:
+    for view in (None, b"not json", b'{"versions": []}'):
+        with pytest.raises(VersionGoneError, match="Kaggle did not say which version is current"):
+            fetch(
+                tmp_path,
+                tmp_path / "c.txt",
+                ["catalogue"],
+                record=True,
+                opener=KaggleGone(view),
+                sleep=lambda _: None,
+                env={"KAGGLE_API_TOKEN": "t"},
+            )
+
+
+def test_other_download_failures_are_not_called_a_vanished_version(tmp_path: Path) -> None:
+    net = FakeNet(failures=10)
+    with pytest.raises(DownloadError) as caught:
+        fetch(
+            tmp_path,
+            tmp_path / "c.txt",
+            ["catalogue"],
+            record=True,
+            opener=net,
+            sleep=lambda _: None,
+            env={"KAGGLE_API_TOKEN": "t"},
+        )
+    assert not isinstance(caught.value, VersionGoneError)
+    assert not any("/view/" in u for u in net.calls)
