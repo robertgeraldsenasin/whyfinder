@@ -1,6 +1,6 @@
 # Records the README's demo GIF from the real build in a real browser (Steam art included), and
 # prints it so it can be committed to docs/design/demo.gif. On demand, or when the script changes.
-# It serves the catalogue the live site serves; 10 fps, 800 px and 64 colours keep the GIF near 5 MB.
+# It serves the catalogue the live site serves; 10 fps, 800 px and 64 colours keep the GIF near 6 MB.
 name: demo-gif
 
 on:
