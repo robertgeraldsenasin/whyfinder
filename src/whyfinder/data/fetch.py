@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import json
 import os
+import re
 import shutil
 import time
 import urllib.request
@@ -19,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
-from whyfinder.data.sources import SOURCES, Source
+from whyfinder.data.sources import KAGGLE_URL, SOURCES, Source
 
 Opener = Callable[[str, float, Mapping[str, str]], BinaryIO]
 CHUNK = 1 << 20
@@ -39,6 +41,15 @@ class DownloadError(RuntimeError):
 
 class CredentialsMissingError(RuntimeError):
     """A source needs credentials that are not in the environment."""
+
+
+class VersionGoneError(DownloadError):
+    """A pinned Kaggle dataset version is no longer served (its owner published another)."""
+
+
+#: A pinned Kaggle download: the dataset's owner/slug and its version.
+KAGGLE_PIN = re.compile(re.escape(KAGGLE_URL) + r"/([\w.-]+/[\w.-]+)\?datasetVersionNumber=(\d+)$")
+KAGGLE_VIEW = KAGGLE_URL.removesuffix("/download") + "/view"
 
 
 @dataclass(frozen=True)
@@ -82,6 +93,46 @@ def credentials(source: Source, env: Mapping[str, str]) -> dict[str, str]:
         return {"Authorization": f"Basic {basic}"}
     raise CredentialsMissingError(
         f"{source.name} comes from Kaggle: set KAGGLE_API_TOKEN (or KAGGLE_USERNAME and KAGGLE_KEY)"
+    )
+
+
+def kaggle_versions(
+    ref: str, *, opener: Opener, headers: Mapping[str, str]
+) -> tuple[int | None, list[tuple[int, str]]]:
+    """A Kaggle dataset's current version and the versions it lists (number, date), newest
+    first; (None, []) when Kaggle does not say."""
+    try:
+        with opener(f"{KAGGLE_VIEW}/{ref}", 30.0, headers) as response:
+            data = json.load(response)
+        current = int(data["currentVersionNumber"])
+        listed = [
+            (int(v["versionNumber"]), str(v.get("creationDate", ""))[:10])
+            for v in data.get("versions") or []
+        ]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None, []
+    return current, sorted(listed, reverse=True)
+
+
+def explain_failure(
+    source: Source, error: DownloadError, *, opener: Opener, headers: Mapping[str, str]
+) -> DownloadError:
+    """A pinned Kaggle version answering 404 has been replaced: say which versions exist, so the
+    pin can move (ADR-0021). Any other failure is returned as it is."""
+    pin = KAGGLE_PIN.match(source.url)
+    if source.auth != "kaggle" or pin is None or getattr(error.__cause__, "code", None) != 404:
+        return error
+    ref, pinned = pin.group(1), int(pin.group(2))
+    current, listed = kaggle_versions(ref, opener=opener, headers=headers)
+    if current is None:
+        now = "Kaggle did not say which version is current"
+    else:
+        dates = ", ".join(f"v{n} ({d})" if d else f"v{n}" for n, d in listed[:8])
+        now = f"the current version is {current}" + (f"; listed: {dates}" if dates else "")
+    return VersionGoneError(
+        f"{ref} version {pinned} is no longer on Kaggle: {now}. Pin a listed version in "
+        f"data/sources.py, drop the checksums of {source.name}/ from data/checksums.txt and "
+        "run data.yml with record on (ADR-0021)."
     )
 
 
@@ -202,9 +253,14 @@ def fetch(
             results.extend(FetchResult(name, out_dir / f, checksums[f], "kept") for f in files)
             continue
         archive = out_dir / source.filename
-        download(
-            source.url, archive, opener=opener, sleep=sleep, headers=credentials(source, environ)
-        )
+        headers = credentials(source, environ)
+        try:
+            download(source.url, archive, opener=opener, sleep=sleep, headers=headers)
+        except DownloadError as error:
+            explained = explain_failure(source, error, opener=opener, headers=headers)
+            if explained is error:
+                raise
+            raise explained from error
         if source.members:
             extract(archive, source.members, out_dir / source.name)
             archive.unlink()
