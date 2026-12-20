@@ -30,7 +30,7 @@ way.
 
 > **Status:** [v2.0.0](https://github.com/robertgeraldsenasin/whyfinder/releases/tag/v2.0.0) is out:
 > the glass-box recommender on the Kaggle catalogue, with exact explanations and their checks, the
-> served catalogue of 13,138 games, the ask box, the quality gate, review retrieval, checked sentences
+> served catalogue of 13,146 games, the ask box, the quality gate, review retrieval, checked sentences
 > (model-written ones opt-in, [ADR-0009](docs/decisions/ADR-0009-llm-runtime.md)), a REST API and the
 > demo, scored once on a sealed test set (below; [model card](docs/model-card.md),
 > [case study](docs/case-study.md), [paper draft](docs/paper/whyfinder.md)).
