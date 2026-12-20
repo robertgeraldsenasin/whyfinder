@@ -84,8 +84,8 @@ SOURCES: dict[str, Source] = {
         ),
         Source(
             "catalogue",
-            "steam-games-dataset-v65.zip",
-            f"{KAGGLE_URL}/fronkongames/steam-games-dataset?datasetVersionNumber=65",
+            "steam-games-dataset-v66.zip",
+            f"{KAGGLE_URL}/fronkongames/steam-games-dataset?datasetVersionNumber=66",
             "155k games to December 2026: titles, descriptions, tags with votes, studios, dates",
             members=("games.json",),
             auth="kaggle",

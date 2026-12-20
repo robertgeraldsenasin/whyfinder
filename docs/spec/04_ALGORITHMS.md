@@ -95,7 +95,7 @@ $$M = \beta\,\frac{B}{c_B} + (1-\beta)\,\frac{\Pi}{c_\Pi}, \qquad \operatorname{
   every attribution is exact with respect to what is served; the cost of truncation is reported as an
   NDCG delta against the dense blend.
 - Scoring a user: O(|H(u)| · K_M), then exclude owned games, apply filters, take the top 100.
-- **The served catalogue (ADR-0022)** is the same blend built offline over 13,138 games: EASE^R on the
+- **The served catalogue (ADR-0022)** is the same blend built offline over 13,146 games: EASE^R on the
   12,000 most-played, the graph and Π over all of them, each row cut to K = 100 and shipped in
   shards. B, Π and the co-play cosines are rounded to float32 before blending, so every engine
   rebuilds identical rows; a request reads only the rows of its history, O(|H| · K).

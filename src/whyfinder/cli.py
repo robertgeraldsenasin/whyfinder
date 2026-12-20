@@ -169,7 +169,7 @@ def data_stats() -> None:
 
 DATA_SOURCES = {
     "kaggle": (
-        "Kaggle Game Recommendations on Steam (v28) and FronkonGames Steam Games Dataset (v65),"
+        "Kaggle Game Recommendations on Steam (v28) and FronkonGames Steam Games Dataset (v66),"
         " train split only"
     ),
     "ucsd": "UCSD McAuley Lab Steam datasets (Version 2 reviews), train split only",
