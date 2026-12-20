@@ -1,7 +1,7 @@
 {
   "ci_subsample": {
     "fraction": 0.02,
-    "games": 166785,
+    "games": 167883,
     "rows": {
       "cold": 18708,
       "test": 12614,
@@ -16,7 +16,7 @@
     }
   },
   "clean": {
-    "catalogue_games": 166785,
+    "catalogue_games": 167883,
     "date_coverage": 1.0,
     "date_max": "2022-12-31",
     "date_min": "2010-10-15",
@@ -53,9 +53,9 @@
   },
   "parse": {
     "games": {
-      "lines": 257113,
+      "lines": 258212,
       "malformed": 0,
-      "written": 166785
+      "written": 167883
     },
     "quote_reviews": {
       "lines": 7793069,
