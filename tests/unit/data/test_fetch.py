@@ -290,7 +290,8 @@ def test_a_vanished_kaggle_pin_names_the_versions_that_exist(tmp_path: Path) -> 
             env={"KAGGLE_API_TOKEN": "t"},
         )
     message = str(caught.value)
-    assert "fronkongames/steam-games-dataset version 65 is no longer on Kaggle" in message
+    pinned = SOURCES["catalogue"].url.rsplit("=", 1)[1]
+    assert f"fronkongames/steam-games-dataset version {pinned} is no longer on Kaggle" in message
     assert "the current version is 67; listed: v67 (2026-12-20), v66 (2026-12-19)" in message
     assert (
         net.calls[-1]
