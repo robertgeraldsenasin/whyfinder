@@ -25,7 +25,7 @@ way.
 > ([ADR-0024](docs/decisions/ADR-0024-sky-and-hand.md)).
 >
 <p align="center">
-  <img src="docs/design/demo.gif" width="860" alt="A recording of the demo: typing 'like Portal 2, co-op, under $20', ten picks dealt as cards into the sky, then the second pick, Team Fortress 2, opened with its exact shares and the games behind it">
+  <img src="docs/design/demo.gif" width="800" alt="A recording of the demo: typing 'like Portal 2, co-op, under $20', ten picks dealt as cards beside the sky, then the second pick, Among Us, saved for later and read down to its exact shares and the tags it shares with Portal 2">
 </p>
 
 > **Status:** [v1.1.0](https://github.com/robertgeraldsenasin/whyfinder/releases/tag/v1.1.0) is out:
