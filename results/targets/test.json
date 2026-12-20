@@ -5,25 +5,25 @@
     {
       "id": "ranking-ials",
       "target": "Blend non-inferior to iALS on NDCG@10 (δ = 0.005)",
-      "detail": "0.0456 vs 0.0321, Δ +0.0135 (95% CI +0.0118, +0.0153), p = 0.000",
+      "detail": "0.0642 vs 0.0474, Δ +0.0168 (95% CI +0.0147, +0.0188), p = 0.000",
       "met": true
     },
     {
       "id": "ranking-popularity-ndcg-at-10",
       "target": "Whyfinder beats popularity on NDCG@10 (p < 0.05, Holm over two)",
-      "detail": "0.0447 vs 0.0454, Δ -0.0007 (95% CI -0.0026, +0.0011), p = 0.777",
-      "met": false
+      "detail": "0.0628 vs 0.0211, Δ +0.0417 (95% CI +0.0392, +0.0442), p = 0.000",
+      "met": true
     },
     {
       "id": "ranking-popularity-recall-at-20",
       "target": "Whyfinder beats popularity on Recall@20 (p < 0.05, Holm over two)",
-      "detail": "0.1194 vs 0.1075, Δ +0.0119 (95% CI +0.0078, +0.0159), p = 0.000",
+      "detail": "0.1714 vs 0.0636, Δ +0.1078 (95% CI +0.1026, +0.1126), p = 0.000",
       "met": true
     },
     {
       "id": "diversity",
       "target": "DPP closes ≥ 10% of the ILD@10 headroom at an NDCG@10 cost ≤ 0.005",
-      "detail": "ILD@10 0.7774 → 0.8280, 22.7% of the headroom; NDCG@10 0.0447 vs 0.0456, Δ -0.0010 (95% CI -0.0016, -0.0003), p = 0.000",
+      "detail": "ILD@10 0.8109 → 0.8617, 26.9% of the headroom; NDCG@10 0.0628 vs 0.0642, Δ -0.0014 (95% CI -0.0021, -0.0007), p = 0.000",
       "met": true
     },
     {
@@ -41,7 +41,7 @@
     {
       "id": "deletion",
       "target": "Deletion test ≥ 95% of users",
-      "detail": "0.9680",
+      "detail": "0.9799",
       "met": true
     }
   ]

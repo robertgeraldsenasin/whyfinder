@@ -5,6 +5,10 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The README results, the model card and `results/` are v2.0.0's sealed test numbers on the Kaggle catalogue, where Whyfinder meets every ADR-0006 target (0.0628 NDCG@10 against popularity's 0.0211); the case study and paper draft say that their numbers are v1.1.0's (#126).
+
 ## [2.0.0] - 2026-12-20
 
 A new catalogue and a new site. The models learn from Kaggle's 35.3 million Steam recommendations

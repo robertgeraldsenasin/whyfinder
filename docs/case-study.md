@@ -3,6 +3,11 @@
 *Robert Gerald Senasin · November 2026 · [repository](https://github.com/robertgeraldsenasin/whyfinder) ·
 [live demo](https://robertgeraldsenasin.github.io/whyfinder/)*
 
+> **Update, December 2026:** v2.0.0 moved to Kaggle's 35 million recommendations to 2022 (ADR-0021).
+> On its sealed test set Whyfinder meets every ADR-0006 target, including the one missed below:
+> 0.0628 NDCG@10 against popularity's 0.0211 ([README](../README.md#results), [model card](model-card.md)).
+> The numbers below are v1.1.0's, on the 2018 UCSD data.
+
 ## The question
 
 Most recommenders can tell you *what* to play next. Very few can tell you *why* in a way you could
