@@ -100,23 +100,27 @@ same pick beside the browser's. Endpoints, errors and limits:
 ## Results
 
 The sealed test split is read only by `release.yml`; the tables below are generated from what it
-wrote to [`results/`](results/). They are v1.1.0's, on the 2018 UCSD data: since ADR-0021 the models
-learn from the Kaggle catalogue, whose validation report is
-[`results/validation/served-catalogue-2026-12-18.json`](results/validation/served-catalogue-2026-12-18.json),
-and its sealed numbers come with the next release. Popularity is hard to beat at the very top of a time-split list:
-Whyfinder matches it on NDCG@10 and beats it on Recall@20 while covering 30% of the catalogue
-against its 0.7%. The ADR-0006 targets, including the one missed, are in the second table.
+wrote to [`results/`](results/) for [v2.0.0](https://github.com/robertgeraldsenasin/whyfinder/releases/tag/v2.0.0),
+on the Kaggle catalogue (ADR-0021): models trained on play before 2022-01-04 and the 8,000
+most-played games, 20,000 test users scored on the games they played after 2022-07-09. Whyfinder
+meets every ADR-0006 target, including the one v1.1.0 missed on the 2018 data: it scores about three
+times popularity's NDCG@10 (0.0628 against 0.0211). EASE^R alone is level with the blend on accuracy
+(0.0647 against 0.0642, inside each other's intervals). What the blend and the DPP add is variety
+(ILD@10 0.862 against EASE^R's 0.819) and reach: 36.5% of the catalogue appears in Whyfinder's top 10
+across users, against EASE^R's 29%. The served catalogue's own validation report is
+[`results/validation/served-catalogue-2026-12-21.json`](results/validation/served-catalogue-2026-12-21.json).
+v1.1.0's numbers on the 2018 UCSD data stay with [its release](https://github.com/robertgeraldsenasin/whyfinder/releases/tag/v1.1.0).
 
 <!-- results:start -->
 | Model | coverage_at_10 | ild_at_10 | mrr | ndcg_at_10 | recall_at_20 |
 | --- | --- | --- | --- | --- | --- |
-| blend | 0.2983 [0.2983, 0.2983] | 0.7774 [0.7766, 0.7783] | 0.0605 [0.0580, 0.0631] | 0.0456 [0.0437, 0.0477] | 0.1196 [0.1157, 0.1236] |
-| ease | 0.2214 [0.2214, 0.2214] | 0.7815 [0.7807, 0.7822] | 0.0600 [0.0575, 0.0625] | 0.0452 [0.0434, 0.0473] | 0.1189 [0.1150, 0.1229] |
-| ials | 0.1259 [0.1259, 0.1259] | 0.7900 [0.7891, 0.7908] | 0.0420 [0.0400, 0.0442] | 0.0321 [0.0305, 0.0338] | 0.0826 [0.0794, 0.0859] |
-| itemknn | 0.2405 [0.2405, 0.2405] | 0.7762 [0.7754, 0.7770] | 0.0582 [0.0556, 0.0609] | 0.0420 [0.0402, 0.0440] | 0.0976 [0.0941, 0.1012] |
-| popularity | 0.0074 [0.0074, 0.0074] | 0.7375 [0.7371, 0.7378] | 0.0636 [0.0609, 0.0664] | 0.0454 [0.0433, 0.0474] | 0.1075 [0.1038, 0.1115] |
-| ppr | 0.6208 [0.6208, 0.6208] | 0.7277 [0.7261, 0.7291] | 0.0444 [0.0421, 0.0466] | 0.0313 [0.0297, 0.0329] | 0.0771 [0.0741, 0.0804] |
-| whyfinder | 0.2986 [0.2986, 0.2986] | 0.8280 [0.8275, 0.8286] | 0.0600 [0.0575, 0.0626] | 0.0447 [0.0428, 0.0467] | 0.1194 [0.1155, 0.1235] |
+| blend | 0.3765 [0.3765, 0.3765] | 0.8109 [0.8102, 0.8118] | 0.0712 [0.0685, 0.0739] | 0.0642 [0.0618, 0.0666] | 0.1716 [0.1666, 0.1761] |
+| ease | 0.2895 [0.2895, 0.2895] | 0.8188 [0.8181, 0.8196] | 0.0719 [0.0693, 0.0746] | 0.0647 [0.0622, 0.0671] | 0.1749 [0.1700, 0.1795] |
+| ials | 0.1345 [0.1345, 0.1345] | 0.8049 [0.8041, 0.8057] | 0.0545 [0.0522, 0.0568] | 0.0474 [0.0454, 0.0494] | 0.1288 [0.1247, 0.1328] |
+| itemknn | 0.3757 [0.3757, 0.3757] | 0.7843 [0.7834, 0.7853] | 0.0536 [0.0513, 0.0559] | 0.0467 [0.0446, 0.0488] | 0.1252 [0.1212, 0.1292] |
+| popularity | 0.0036 [0.0036, 0.0036] | 0.7806 [0.7804, 0.7809] | 0.0244 [0.0230, 0.0260] | 0.0211 [0.0198, 0.0224] | 0.0636 [0.0608, 0.0666] |
+| ppr | 0.6663 [0.6663, 0.6663] | 0.7300 [0.7284, 0.7315] | 0.0311 [0.0294, 0.0329] | 0.0265 [0.0250, 0.0280] | 0.0722 [0.0692, 0.0754] |
+| whyfinder | 0.3650 [0.3650, 0.3650] | 0.8617 [0.8612, 0.8622] | 0.0707 [0.0680, 0.0734] | 0.0628 [0.0605, 0.0652] | 0.1714 [0.1664, 0.1761] |
 
 _Sealed test set, 95% bootstrap intervals._
 <!-- results:end -->
@@ -124,13 +128,13 @@ _Sealed test set, 95% bootstrap intervals._
 <!-- targets:start -->
 | Target (ADR-0006) | Result | Evidence |
 | --- | --- | --- |
-| Blend non-inferior to iALS on NDCG@10 (δ = 0.005) | met | 0.0456 vs 0.0321, Δ +0.0135 (95% CI +0.0118, +0.0153), p = 0.000 |
-| Whyfinder beats popularity on NDCG@10 (p < 0.05, Holm over two) | **not met** | 0.0447 vs 0.0454, Δ -0.0007 (95% CI -0.0026, +0.0011), p = 0.777 |
-| Whyfinder beats popularity on Recall@20 (p < 0.05, Holm over two) | met | 0.1194 vs 0.1075, Δ +0.0119 (95% CI +0.0078, +0.0159), p = 0.000 |
-| DPP closes ≥ 10% of the ILD@10 headroom at an NDCG@10 cost ≤ 0.005 | met | ILD@10 0.7774 → 0.8280, 22.7% of the headroom; NDCG@10 0.0447 vs 0.0456, Δ -0.0010 (95% CI -0.0016, -0.0003), p = 0.000 |
+| Blend non-inferior to iALS on NDCG@10 (δ = 0.005) | met | 0.0642 vs 0.0474, Δ +0.0168 (95% CI +0.0147, +0.0188), p = 0.000 |
+| Whyfinder beats popularity on NDCG@10 (p < 0.05, Holm over two) | met | 0.0628 vs 0.0211, Δ +0.0417 (95% CI +0.0392, +0.0442), p = 0.000 |
+| Whyfinder beats popularity on Recall@20 (p < 0.05, Holm over two) | met | 0.1714 vs 0.0636, Δ +0.1078 (95% CI +0.1026, +0.1126), p = 0.000 |
+| DPP closes ≥ 10% of the ILD@10 headroom at an NDCG@10 cost ≤ 0.005 | met | ILD@10 0.8109 → 0.8617, 26.9% of the headroom; NDCG@10 0.0628 vs 0.0642, Δ -0.0014 (95% CI -0.0021, -0.0007), p = 0.000 |
 | Attributions sum to the score (share of picks) | met | 1.0000 |
 | Counterfactuals valid (share of picks) | met | 1.0000 |
-| Deletion test ≥ 95% of users | met | 0.9680 |
+| Deletion test ≥ 95% of users | met | 0.9799 |
 
 _Sealed test set, 20,000 users, paired bootstrap._
 <!-- targets:end -->

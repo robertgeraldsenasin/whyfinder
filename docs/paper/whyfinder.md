@@ -2,6 +2,11 @@
 
 *Robert Gerald Senasin, FEU Institute of Technology. Draft, November 2026.*
 
+> **Update, December 2026:** v2.0.0 moved to Kaggle's 35 million recommendations to 2022 (ADR-0021).
+> On its sealed test set Whyfinder meets every ADR-0006 target, including the one missed below:
+> 0.0628 NDCG@10 against popularity's 0.0211 ([README](../../README.md#results), [model card](../model-card.md)).
+> The draft below and its numbers are v1.1.0's, on the 2018 UCSD data.
+
 ## Abstract
 
 Explanations in recommender systems are usually produced after the fact by a second model, so
