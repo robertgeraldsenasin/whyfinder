@@ -6,7 +6,7 @@
    */
   import { untrack } from 'svelte';
   import { PIPS, rankLabel, rankName, SUITS, suitOf } from '../cards';
-  import { list } from '../format';
+  import { list, pct } from '../format';
   import { describe as filterWords, hasFilters } from '../query';
   import * as sfx from '../sfx';
   import { settings } from '../settings.svelte';
@@ -71,6 +71,12 @@
       <h2 id="hand-title" class="sr-only">Your hand</h2>
       <span class="count">{n} cards</span>
     </div>
+    {#if app.stale && !app.running}
+      <p class="stale" role="status">
+        <span>Your sky has changed since this hand was dealt.</span>
+        <button class="update" onclick={() => app.find()}>Deal the new hand</button>
+      </p>
+    {/if}
     <div role="region" aria-label="Your picks">
       <ol class:arrive>
         {#each result.picks as p, t (p)}
@@ -96,10 +102,17 @@
                 </span>
                 <span class="sr-only">{rankName(t)} of {SUITS[suit].name.toLowerCase()}:</span>
                 <span class="text">
-                  <span class="name display">{games[p].title}</span>
+                  <span class="name display"
+                    >{#if app.saved.includes(p)}<svg class="saved" viewBox="0 0 24 24" role="img" aria-label="Saved"><path d="M6 3h12v18l-6-4.5L6 21z" /></svg
+                      >{/if}{games[p].title}</span
+                  >
                   <span class="tier">
                     <svg class="dot" viewBox="0 0 24 24" aria-hidden="true"><path d={PIPS.star} fill={colorAt(settings.palette, c)} /></svg>
-                    <span>{tier(c).name}{#if result.variety[t]}<span class="variety">, picked for variety</span>{/if}</span>
+                    <span
+                      >{tier(c).name}{#if result.variety[t]}<span class="variety">, picked for variety</span>{/if}{#if games[p].positive != null && (games[p].reviews ?? 0) >= 10}<span
+                          class="rev">· {pct(games[p].positive ?? 0)} positive</span
+                        >{/if}</span
+                    >
                   </span>
                   <span class="why">{because(t)}</span>
                 </span>
@@ -117,6 +130,14 @@
           Only {n} {n === 1 ? 'game passes' : 'games pass'} every filter ({filterWords(app.filters).join(', ')}), so your hand is short.
         {/if}
       </p>
+    {/if}
+    {#if !app.falling}
+      <div class="more">
+        <button class="btn ghost" disabled={app.running} onclick={() => app.anotherHand()}>Deal another hand</button>
+        {#if app.passed.length}
+          <button class="back" disabled={app.running} onclick={() => app.firstHand()}>Back to the first hand</button>
+        {/if}
+      </div>
     {/if}
     <p class="suits">
       <span class="h"><svg viewBox="0 0 24 24" aria-hidden="true"><path d={PIPS.hearts} /></svg>Hearts: {SUITS.hearts.plain}</span>
@@ -284,6 +305,54 @@
   }
   .why:empty {
     display: none;
+  }
+  .stale {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px var(--space-3);
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    border-left: 3px solid var(--crimson);
+    background: color-mix(in srgb, var(--crimson) 10%, var(--surface));
+    font-size: var(--text-sm);
+  }
+  .update {
+    border: 0;
+    background: none;
+    padding: 6px 0;
+    color: var(--crimson-text);
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .saved {
+    width: 13px;
+    height: 13px;
+    margin-right: 5px;
+    vertical-align: -1px;
+    fill: var(--crimson);
+  }
+  .rev {
+    margin-left: 6px;
+  }
+  .more {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2) var(--space-4);
+    margin-top: var(--space-2);
+  }
+  .back {
+    border: 0;
+    background: none;
+    color: var(--link);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+    font-size: var(--text-sm);
+    padding: 8px 0;
   }
   .few {
     margin: var(--space-2) 0 0;

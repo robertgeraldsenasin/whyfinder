@@ -1556,7 +1556,7 @@
       fallKey = fall;
       if (fall && scene.picks.length) {
         fallSeed = scene.picks.reduce((s, p) => (s * 31 + p + 1) % 2147483647, 7) || 1;
-        if (app.reducedMotion || app.view !== 'discover') finishFall(now);
+        if (app.reducedMotion || app.quietDeal || app.view !== 'discover') finishFall(now);
         else startFall(scene, now);
       } else {
         falls = [];

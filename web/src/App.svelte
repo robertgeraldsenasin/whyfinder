@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import Toaster from './lib/components/Toaster.svelte';
   import Atlas from './lib/components/Atlas.svelte';
   import InspectCard from './lib/components/InspectCard.svelte';
   import TopBar from './lib/components/TopBar.svelte';
@@ -21,6 +22,12 @@
   settings.load();
   $effect(() => settings.apply());
 
+  // Your sky, filters, hidden and saved games, kept in this browser as they change (#122).
+  $effect(() => {
+    void [app.history, app.filters, app.hidden, app.saved];
+    app.remember();
+  });
+
   onMount(() => {
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     app.reducedMotion = motion.matches;
@@ -38,6 +45,15 @@
     window.addEventListener('hashchange', onHash);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') app.inspect = null;
+      // "/" goes to the box, as on most search sites, unless you are typing somewhere already.
+      const typing = e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable]');
+      if (e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const box = document.querySelector<HTMLInputElement>('form[role="search"] input[role="combobox"]');
+        if (box) {
+          e.preventDefault();
+          box.focus();
+        }
+      }
     };
     window.addEventListener('keydown', onKey);
     void app.load(import.meta.env.BASE_URL);
@@ -50,6 +66,7 @@
 </script>
 
 <a class="skip" href="#main">Skip to content</a>
+<Toaster />
 <Atlas />
 <div class="shell">
   <TopBar />

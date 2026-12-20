@@ -7,6 +7,16 @@ and [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Quality of life (ADR-0025, #122, FR-26 to FR-28, FR-23):
+  - Your sky, hours, filters, hidden and saved games are remembered in this browser, and a returning visitor gets their hand at once.
+  - Share your sky with a link (the phone's share sheet, or a copy); opening one can be undone with "Back to mine".
+  - Title search forgives ™, punctuation, roman numerals, word order, initials and one typo: "dark souls 3", "gta v", "rdr2", "baldurs gate 3" and "civ 6" now find their game.
+  - On a pick: Save for later, Not for me (hidden from later hands) and I've played it (joins your sky); Deal another hand and Back to the first hand.
+  - A filters panel for price, release years and tags, with a live count.
+  - Steam's review label and share on cards and in the detail.
+  - Undo notes for removing a game, starting over, hiding and saving; Start over; `/` focuses the box.
+- A changed sky keeps its hand on screen, marked out of date, instead of hiding it.
+
 - A redesign that puts the picks first (ADR-0024, #118, FR-22): one box adds a game or asks in your own words; the hand is ten art cards, each with its Steam art, rank and suit, closeness tier and the reason that carried it most ("Because you love Rust and Arma 3"); on phones and tablets, tabs for Your hand, Star map and Your sky sit under a short band of sky, and a pick opens in a sheet that stops below the band so its reason lines stay in view (from the side when the phone is held sideways), with previous and next, and closed by Esc, Back or a drag down. Starter hands, your sky, the ask box's answers and the inspect card show the games' art too; the catalogue now records where a newer game's header image is.
 - The deal has the stage again (ADR-0024, #120): from Find until the Ace's confetti has fallen, the sky takes the screen on a phone and, by day, the night window opens to the whole page; Skip sits on the sky. Then the hand is dealt in card by card and, on a phone, the Ace's card turns over in its sheet.
 - A light theme, Matinee (ADR-0024): System follows the device, with Light and Dark in Settings, set before the first paint. By day the sky is a night window on paper. axe finds no WCAG 2.1 AA violation on any view in either theme, the open sheet included.

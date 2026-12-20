@@ -1,9 +1,30 @@
 <script lang="ts">
-  /** Your sky: the games you love, with their art, the hours that weigh them, and remove. */
+  /**
+   * Your sky: the games you love, with their art, the hours that weigh them, and remove; share it or
+   * start over; and the games you saved for later or hid (#122).
+   */
   import { app } from '../state.svelte';
+  import { toasts } from '../toast.svelte';
   import GameArt from './GameArt.svelte';
 
   const games = $derived(app.slice?.games ?? []);
+
+  /** The phone's share sheet where there is one, else the clipboard. */
+  async function share(): Promise<void> {
+    const url = app.shareLink();
+    const text = `My sky on Whyfinder: ${app.history.map((h) => games[h.index].title).join(', ')}`;
+    try {
+      if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+        await navigator.share({ title: 'Whyfinder', text, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      toasts.show('Link copied: it opens your sky and filters anywhere.');
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      toasts.show(`Copy this link: ${url}`);
+    }
+  }
 </script>
 
 <section class="tray" aria-labelledby="your-sky">
@@ -38,6 +59,43 @@
     </ul>
   {/if}
   <p class="note">Hours tell the engine how much each game counts. Add games with the box above, or tap any star in the sky.</p>
+  {#if app.history.length}
+    <div class="tools">
+      <button class="btn ghost" onclick={share}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v8h14v-8" /></svg>
+        Share your sky
+      </button>
+      <button class="btn ghost" onclick={() => app.startOver()}>Start over</button>
+    </div>
+  {/if}
+
+  {#if app.saved.length}
+    <h3 id="saved-title">Saved for later</h3>
+    <ul class="mine small" aria-labelledby="saved-title">
+      {#each app.saved as i (i)}
+        <li>
+          <span class="thumb" aria-hidden="true"><GameArt game={games[i]} /></span>
+          <a class="title" href={`https://store.steampowered.com/app/${games[i].id}`} target="_blank" rel="noreferrer">{games[i].title}</a>
+          <button class="remove" aria-label={`Take ${games[i].title} off your saved list`} onclick={() => app.toggleSave(i)}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4 L12 12 M12 4 L4 12" /></svg>
+          </button>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+
+  {#if app.hidden.length}
+    <h3 id="hidden-title">Not for you</h3>
+    <ul class="mine small" aria-labelledby="hidden-title">
+      {#each app.hidden as i (i)}
+        <li>
+          <span class="thumb" aria-hidden="true"><GameArt game={games[i]} /></span>
+          <span class="title">{games[i].title}</span>
+          <button class="show" onclick={() => app.unhide(i)}>Deal again</button>
+        </li>
+      {/each}
+    </ul>
+  {/if}
 </section>
 
 <style>
@@ -129,5 +187,45 @@
     margin: 0;
     font-size: var(--text-xs);
     color: var(--muted);
+  }
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+  }
+  .tools svg {
+    width: 15px;
+    height: 15px;
+    margin-right: 6px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  h3 {
+    margin: var(--space-3) 0 0;
+    font-size: 15px;
+  }
+  .small li {
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+  }
+  a.title {
+    color: var(--text);
+  }
+  a.title:hover {
+    color: var(--crimson-text);
+  }
+  .show {
+    min-height: 36px;
+    padding: 4px 10px;
+    border: 1px solid var(--line-strong);
+    background: none;
+    color: var(--text);
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+  .show:hover {
+    border-color: var(--crimson-text);
   }
 </style>

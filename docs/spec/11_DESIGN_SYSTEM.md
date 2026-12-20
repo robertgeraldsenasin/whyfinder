@@ -167,6 +167,10 @@ a crimson ribbon with forked ends sits beneath it: "Find your next game. Know wh
 | Tabs | Your hand, Star map (stacked only), Your sky; poster capitals with a crimson underline, counts as badges; arrow keys move between them |
 | Pick sheet | Stacked layouts: from the bottom edge to just below the band (at least 200 px, at most 74% of the screen), a grab handle, open fully, close; not modal; closed by its button, Esc, Back or a drag down; focus returns to the card |
 | Game art | Steam's header image (460 × 215): the catalogue's address, then Steam's usual one, then a plate with the title on a small night sky |
+| Feedback chips | On the pick (ADR-0025): Save for later (pressed: crimson, filled mark), I've played it, Not for me; outlined, 36 px tall |
+| Filters panel | A native modal dialog: price and years as radio tiles, the 24 most common tags as toggles, a live count, Clear filters and Show my picks; a bottom sheet on phones |
+| Notes | One at a time at the foot of the screen: ink with a crimson edge, what happened and an action (Undo, Back to mine, Deal the new hand); six seconds, ten with an action, held while hovered or focused; read out politely |
+| Out-of-date hand | A crimson-edged note above the hand: "Your sky has changed since this hand was dealt. Deal the new hand" |
 | Pick card | Previous and next with "Pick N of 10"; a bone card face: indices, Steam art (fallback plate), stamped tier, title, studio, year, price; then View on Steam; closeness scale; which suit and how much it carried; Because you love (exact shares, crimson co-play and violet graph parts); Players who also played X say (balloons); Other players say; Both communities talk about; What would change it; How it connects to your games |
 | Settings | Theme (System, Light, Dark), star colours, sound and volume, impact effects |
 | Inspect card | Click any star: a small bone card with its art, title, studio, price, tags, Add to your sky; beside its star, flipped to the other side near an edge, never off the screen |
