@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | `recommendations/recommendations.csv` (Game Recommendations on Steam v28, CC0) | 2.0 GB | Interactions: 41,154,794 reviews from 2010 to 2022 with hours, date and is_recommended; the 35,304,398 recommendations are kept |
 | `recommendations/games.csv`, `games_metadata.json` | 22 MB | 50,872 games: title, release date, price, rating; short description and tags |
-| `catalogue/games.json` (FronkonGames Steam Games Dataset v65, MIT) | 1.1 GB | 155,369 games to 2026: names, dates, prices, short descriptions, header images, studios, genres, categories, tags by votes, Steam review counts |
+| `catalogue/games.json` (FronkonGames Steam Games Dataset v66, MIT; Kaggle keeps only the latest version, ADR-0021) | 1.1 GB | about 155,000 games to December 2026: names, dates, prices, short descriptions, header images, studios, genres, categories, tags by votes, Steam review counts |
 | `steam_reviews.json.gz` (UCSD, below) | 1.3 GB | Player quotes only (`ucsd_reviews.parquet`, `review_text.parquet`) |
 
 Kaggle archives are fetched with `KAGGLE_API_TOKEN` (or `KAGGLE_USERNAME` and `KAGGLE_KEY`) at a

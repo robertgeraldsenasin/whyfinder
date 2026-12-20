@@ -18,7 +18,7 @@ Two public datasets fix both problems:
   played, the date and whether the user recommends the game. 35,304,398 of them are
   recommendations. The dataset also carries a short description and tags per game. It has no
   review text.
-- **Steam Games Dataset** (FronkonGames, version 65, MIT, updated 2026-12-13). 155,369 games
+- **Steam Games Dataset** (FronkonGames, MIT): version 65 (updated 2026-12-13) when this was decided, version 66 (2026-12-20) since #130. 155,369 games in version 65,
   including 2026 releases: name, release date, price, short description, header image, developers,
   publishers, genres, Steam's categories (single-player, co-op ...), tags with player votes, and
   Steam's positive and negative review counts.

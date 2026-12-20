@@ -15,7 +15,7 @@ Whyfinder recommends Steam games and shows, in a form you can check, **why** it 
 Every reason is the model's actual reason, computed exactly, and CI proves every change keeps it that
 way.
 
-> **Live demo:** <https://robertgeraldsenasin.github.io/whyfinder/>: 13,138 Steam games, releases up to
+> **Live demo:** <https://robertgeraldsenasin.github.io/whyfinder/>: 13,146 Steam games, releases up to
 > 2026, from a model built offline whose rows your browser fetches for your games
 > ([ADR-0022](docs/decisions/ADR-0022-served-catalogue.md)). Ask in your own words ("cozy farming with
 > friends, under $20") and every answer says what it matched
@@ -45,7 +45,7 @@ way.
 | **Grounded words** | Hybrid BM25 + dense retrieval (hand-written HNSW) over reviews; a local LLM may only voice the exact reasons; a claim checker rejects anything unverifiable | [06](docs/spec/06_RAG.md) |
 | **The rival** | iALS, a latent-factor model the glass-box blend must match | [04 §A3](docs/spec/04_ALGORITHMS.md) |
 | **Gates** | Paired-bootstrap non-inferiority on ranking, explanation and RAG metrics for every PR; a sealed test set scored only at release | [07](docs/spec/07_EVALUATION.md) |
-| **Served catalogue** | The blend built offline over 13,138 games, newer ones reached through tags and studios, shipped as rows in shards; the browser fetches only your games' rows and scores, re-ranks and explains exactly as the Python build does | [ADR-0022](docs/decisions/ADR-0022-served-catalogue.md) |
+| **Served catalogue** | The blend built offline over 13,146 games, newer ones reached through tags and studios, shipped as rows in shards; the browser fetches only your games' rows and scores, re-ranks and explains exactly as the Python build does | [ADR-0022](docs/decisions/ADR-0022-served-catalogue.md) |
 | **Ask box** | Retrieval-augmented, in your browser: your words retrieve games (BM25 and an LSA space shipped with the catalogue, over titles, tags, studios and descriptions), the ranking is fused with your taste, and each answer is a sentence built only from what was retrieved | [ADR-0023](docs/decisions/ADR-0023-ask-box.md) |
 | **Live demo** | The same glass-box engine, ported to TypeScript and golden-matched to Python, in your browser; *Under the hood* replays its build live on the 1,000 most-played games | [ADR-0015](docs/decisions/ADR-0015-live-engine-demo.md) |
 
