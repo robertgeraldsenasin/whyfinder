@@ -1,5 +1,6 @@
 # Records the README's demo GIF from the real build in a real browser (Steam art included), and
 # prints it so it can be committed to docs/design/demo.gif. On demand, or when the script changes.
+# It serves the catalogue the live site serves; 10 fps, 800 px and 64 colours keep the GIF near 5 MB.
 name: demo-gif
 
 on:
@@ -28,6 +29,14 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - name: Install
         run: npm ci
+      - name: Fetch the served catalogue, as the live site has it (ADR-0022)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rel=$(cat ../data/ci-release)
+          gh release download "$rel" --repo "$GITHUB_REPOSITORY" --pattern catalogue.tar.gz --dir /tmp/catalogue
+          mkdir -p public/data && tar -xzf /tmp/catalogue/catalogue.tar.gz -C public/data
+          echo "catalogue: $(ls public/data/catalogue/rows | wc -l) shards"
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Record
@@ -38,7 +47,7 @@ jobs:
           video=$(find test-results -name '*.webm' | head -1)
           start=$(cat test-results/gif-start.txt)
           ffmpeg -y -loglevel error -ss "$start" -i "$video" \
-            -vf "fps=12,scale=880:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
+            -vf "fps=10,scale=800:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=64:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
             -loop 0 demo.gif
           ls -la demo.gif
           echo "GIF-BEGIN"
