@@ -5,9 +5,14 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Fixed
+## [2.0.0] - 2026-12-20
 
-- A pinned Kaggle version that is no longer served (FronkonGames' v65 answered 404 on 2026-12-20) now fails the fetch with the current version and the versions Kaggle lists, instead of a bare 404 (ADR-0021, #130).
+A new catalogue and a new site. The models learn from Kaggle's 35.3 million Steam recommendations
+to the end of 2022 instead of the 2018 UCSD reviews, and the site serves 13,138 games, releases up to
+2026, from a model built offline that equals the Python build exactly. Ask in your own words, keep
+your sky between visits and share it, react to each pick, and the site fails gently when the network
+does. The data changed, so every number moved: the sealed test results for this release replace
+v1.1.0's.
 
 ### Added
 
@@ -43,6 +48,7 @@ and [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A pinned Kaggle version that is no longer served (FronkonGames' v65 answered 404 on 2026-12-20) now fails the fetch with the current version and the versions Kaggle lists, instead of a bare 404; the metadata is pinned to v66, the only version Kaggle lists, and the served catalogue was rebuilt from it (ADR-0021, #130).
 - Failing well (ADR-0026, #124, NFR-11):
   - A question, a hand or the check that fails after loading shows a note with "Try again" instead of replacing the page with "The sky did not load".
   - A worker that fails to load or dies fails every waiting call with "Reload the page", instead of leaving the page on "Setting the stage".
@@ -58,6 +64,14 @@ and [Semantic Versioning](https://semver.org/).
 - `llm.yml` kept a 7-8B generator and two judges in memory at once, past the runner's 16 GB, and the job was killed; Ollama now keeps one model loaded, fill mode keeps its cache when a run dies, and the step resumes after Ollama drops a connection.
 - The claim checker missed a game outside the facts whose title extends an allowed one: with "The Binding of Isaac" in the history, "The Binding of Isaac: Rebirth" passed, because allowed titles were blanked out of the sentence first. Both checkers (Python and the browser twin) now match every title longest first, allowed or not; the shared cases cover it, and every cached generation's verdict is unchanged.
 - The Python model behind the goldens and the API blended without the top-500-per-row cut that the browser engine and the evaluation harness apply. It cut nothing on a 500-game slice, so nothing showed until the slice grew; it applies the cut now.
+
+### Known limitations
+
+- The play data ends in 2022. The 1,138 newer games reach you through their tags and studios only, and are marked as new.
+- Player quotes still come from the 2018 UCSD reviews, so games released since have none.
+- The retrieval grades for #33 still need two people; until then retrieval quality is not measured against labels.
+- Model-written sentences stay opt-in, on the judge's reading from v1.1.0.
+- The API's Hugging Face Space needs a paid plan, so the live demo is static: the ask box answers in the browser with templates.
 
 ## [1.1.0] - 2026-11-28
 
@@ -194,7 +208,8 @@ M0 Foundation: the repository, the data pipeline and its first full run, and the
 
 - HTML entities (including doubly escaped ones) in game titles, developers, publishers and tags.
 
-[Unreleased]: https://github.com/robertgeraldsenasin/whyfinder/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/robertgeraldsenasin/whyfinder/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/robertgeraldsenasin/whyfinder/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/robertgeraldsenasin/whyfinder/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/robertgeraldsenasin/whyfinder/compare/v0.2.0...v1.0.0
 [0.2.0]: https://github.com/robertgeraldsenasin/whyfinder/compare/v0.0.1...v0.2.0
