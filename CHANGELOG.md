@@ -16,6 +16,7 @@ and [Semantic Versioning](https://semver.org/).
   - Steam's review label and share on cards and in the detail.
   - Undo notes for removing a game, starting over, hiding and saving; Start over; `/` focuses the box.
 - A changed sky keeps its hand on screen, marked out of date, instead of hiding it.
+- The API's `/search` finds titles the way the site does, checked on shared goldens: "dark souls 3", "gta v" and "rdr2" now find their game there too (ADR-0026, #124).
 
 - A redesign that puts the picks first (ADR-0024, #118, FR-22): one box adds a game or asks in your own words; the hand is ten art cards, each with its Steam art, rank and suit, closeness tier and the reason that carried it most ("Because you love Rust and Arma 3"); on phones and tablets, tabs for Your hand, Star map and Your sky sit under a short band of sky, and a pick opens in a sheet that stops below the band so its reason lines stay in view (from the side when the phone is held sideways), with previous and next, and closed by Esc, Back or a drag down. Starter hands, your sky, the ask box's answers and the inspect card show the games' art too; the catalogue now records where a newer game's header image is.
 - The deal has the stage again (ADR-0024, #120): from Find until the Ace's confetti has fallen, the sky takes the screen on a phone and, by day, the night window opens to the whole page; Skip sits on the sky. Then the hand is dealt in card by card and, on a phone, the Ace's card turns over in its sheet.
@@ -38,6 +39,15 @@ and [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Failing well (ADR-0026, #124, NFR-11):
+  - A question, a hand or the check that fails after loading shows a note with "Try again" instead of replacing the page with "The sky did not load".
+  - A worker that fails to load or dies fails every waiting call with "Reload the page", instead of leaving the page on "Setting the stage".
+  - Model files are fetched twice more after a dropped connection, 408, 429 or 5xx; a failed shard or ask index is fetched again by the next action instead of failing it for good.
+  - A missing `model.json` or `demo-slice.json` says which file and why, instead of "Unexpected token '<'".
+  - The catalogue engine keeps its 96 most recently used dense rows instead of every row it builds, so the β slider no longer grows the tab without bound.
+  - On a 360 px phone the sky is as wide as the screen: the canvases follow the page when it narrows after the first paint, and the title can no longer widen it.
+  - A `question` or `query` of only spaces, tabs or line breaks is 422, not an empty answer.
+  - `data/split.py` type-checks with the newer pandas-stubs (#109).
 - On a phone the sky could get stuck (#102): it had no pinch, so after framing your picks there was no way to zoom out, and a page pinch-zoomed from a panel could not be pinched back out over the sky, which fills most of the screen. A pinch on the sky now zooms the sky, and while the page itself is zoomed the sky hands pinches back to the browser.
 - Choosing another pick no longer throws away your zoom: the camera keeps where you put it and pans (zooming out only if it must) to bring the pick and its reasons into view. New picks, a changed sky, or turning the phone fit the stars to the band again, measured on each axis so a short, wide band and a tall one both fit.
 - A tapped star near the right or bottom edge opened its card partly off the screen; the card now flips to the star's other side and stays inside the window. Stars and labels no longer draw over the header when zoomed in.

@@ -41,7 +41,9 @@ def frame_hash(df: pd.DataFrame) -> str:
 def _quantile_date(dates: pd.Series, q: float) -> pd.Timestamp:
     ordered = np.sort(dates.to_numpy())
     index = min(int(np.floor(q * len(ordered))), len(ordered) - 1)
-    return pd.Timestamp(ordered[index])
+    # Annotated so the result is a Timestamp whichever pandas-stubs types the constructor.
+    stamp: pd.Timestamp = pd.Timestamp(ordered[index])
+    return stamp
 
 
 def _finish(

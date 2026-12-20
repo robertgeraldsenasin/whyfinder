@@ -137,6 +137,9 @@ export function decodeCoplay(buf: ArrayBuffer): [number, number][][] {
 
 export type Fetcher = (path: string) => Promise<ArrayBuffer>;
 
+/** Dense rows a catalogue engine keeps (about 10 MB at 13k games). */
+export const DENSE_ROWS = 96;
+
 export class CatalogueEngine implements ModelRows {
   readonly n: number;
   readonly games: SliceGame[];
@@ -197,14 +200,25 @@ export class CatalogueEngine implements ModelRows {
     return r;
   }
 
+  /** A row spread out over every game, kept for the next run: the most recently used
+   * DENSE_ROWS of them (each is 8 bytes a game, about 105 KB at 13k games), so moving the β
+   * slider back and forth does not fill the tab's memory. */
   private denseOf(key: string, j: number, fill: (r: Row, out: Float64Array) => void): Float64Array {
     let out = this.dense.get(key);
-    if (!out) {
+    if (out) {
+      this.dense.delete(key);
+    } else {
       out = new Float64Array(this.n);
       fill(this.row(j), out);
-      this.dense.set(key, out);
+      while (this.dense.size >= DENSE_ROWS) this.dense.delete(this.dense.keys().next().value!);
     }
+    this.dense.set(key, out);
     return out;
+  }
+
+  /** How many dense rows are kept now (for tests). */
+  get denseKept(): number {
+    return this.dense.size;
   }
 
   bRow(j: number): Float64Array {

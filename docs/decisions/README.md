@@ -29,5 +29,6 @@ Architecture decision records in the Hasik format (context, options, decision, c
 | [0023](ADR-0023-ask-box.md) | The ask box: retrieval over the catalogue, fused with taste, grounded answers | Accepted |
 | [0024](ADR-0024-sky-and-hand.md) | Sky and hand, organised: art cards, a band of sky, a sheet, and a light theme | Accepted |
 | [0025](ADR-0025-quality-of-life.md) | Quality of life: memory, sharing, forgiving search, feedback on picks | Accepted |
+| [0026](ADR-0026-failing-well.md) | Failing well: retries, notes instead of a blank page, one search for site and API | Accepted |
 
 New ADR: copy [ADR-template.md](ADR-template.md), take the next number, open a PR labelled `type:docs`.

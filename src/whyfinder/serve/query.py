@@ -15,6 +15,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from whyfinder.serve.titles import title_index
+
 SYNONYMS = {
     "coop": "Co-op",
     "cooperative": "Co-op",
@@ -58,45 +60,24 @@ def fold(text: str) -> str:
 
 
 def find_game(phrase: str, games: Sequence[dict[str, Any]]) -> int | None:
-    """Exact title, then a title starting with the phrase, then containing it; most played wins."""
-    want = fold(phrase)
-    if len(want) < 2:
-        return None
-    best: tuple[int, int, int] | None = None  # (quality, plays, -index)
-    for i, g in enumerate(games):
-        t = fold(str(g["title"]))
-        quality = (
-            3
-            if t == want
-            else 2
-            if t.startswith(want)
-            else 1
-            if len(want) >= 4 and want in t
-            else 0
-        )
-        if quality:
-            key = (quality, int(g.get("plays") or 0), -i)
-            if best is None or key > best:
-                best = key
-    return -best[2] if best is not None else None
+    """The game a phrase names well: its words, its start, its initials ("rdr2"); None if none."""
+    return title_index(games).find(phrase)
 
 
-def _is_title(phrase: str, titles: set[str]) -> bool:
+def _is_title(phrase: str, games: Sequence[dict[str, Any]]) -> bool:
     c = phrase.strip().lower()
     m = LIKE.match(c)
-    name = fold(m.group(1) if m else c)
-    return len(name) > 1 and name in titles
+    return title_index(games).exact(m.group(1) if m else c) is not None
 
 
 def clauses(text: str, games: Sequence[dict[str, Any]]) -> list[str]:
-    titles = {fold(str(g["title"])) for g in games}
     parts = SPLIT.split(text)
     out: list[str] = []
     i = 0
     while i < len(parts):
         for j in range(min(len(parts) - 1, i + 4), i, -2):
             joined = "".join(parts[i : j + 1])
-            if _is_title(joined, titles):
+            if _is_title(joined, games):
                 out.append(joined.strip())
                 i = j + 2
                 break
@@ -148,8 +129,8 @@ def parse_query(text: str, games: Sequence[dict[str, Any]]) -> Parsed:
                 if tag not in out.tags:
                     out.tags.append(tag)
                 continue
-            i = find_game(c, games)
-            if i is not None and fold(str(games[i]["title"])) == fold(c):
+            i = title_index(games).exact(c)
+            if i is not None:
                 anchor(i)
             else:
                 out.unresolved.append(raw)

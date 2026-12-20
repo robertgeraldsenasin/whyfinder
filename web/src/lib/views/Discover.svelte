@@ -333,6 +333,10 @@
     z-index: 2;
     min-height: calc(100dvh - 68px);
     display: grid;
+    /* Never wider than the screen, even before the poster's font arrives: a phone would widen its
+       page to fit, and the sky with it. */
+    grid-template-columns: minmax(0, 1fr);
+    overflow-x: clip;
     justify-items: center;
     align-content: center;
     padding: var(--space-2) var(--space-5) var(--space-6);

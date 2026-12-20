@@ -162,6 +162,8 @@ def test_a_taste_the_catalogue_does_not_know_is_not_found(client: TestClient) ->
         {"liked_game_ids": ["620"], "filters": {"max_price": -1}},
         {"liked_game_ids": ["620"], "surprise": True},
         {"query": ""},
+        {"query": "   "},
+        {"query": " \t\n\r "},
     ],
 )
 def test_invalid_bodies_are_rejected_with_their_errors(
@@ -179,7 +181,11 @@ def test_integral_floats_count_as_integers(client: TestClient, liked: list[str])
 
 def test_search_health_and_version(client: TestClient, full: ServedModel) -> None:
     hits = client.get("/search", params={"q": "portal"}).json()["items"]
-    assert [h["title"] for h in hits][:1] == ["Portal 2"]
+    # The same words first, then the more played: "Portal" before "Portal 2".
+    assert [h["title"] for h in hits][:2] == ["Portal", "Portal 2"]
+    found = client.get("/search", params={"q": "dark souls 3"}).json()["items"]
+    assert [h["title"] for h in found][:1] == ["DARK SOULS™ III"]
+    assert client.get("/search", params={"q": "zzzyzzx"}).json()["items"] == []
     is_problem(client.get("/search", params={"q": ""}), 422)
     assert client.get("/healthz").json() == {
         "status": "ok",
