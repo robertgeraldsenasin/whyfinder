@@ -1,7 +1,7 @@
 /**
  * The README's demo GIF (`npm run gif`, then the demo-gif workflow turns the video into a GIF).
  * Skipped in the normal e2e run. Records one session: describe what you want, watch the hand
- * dealt, open a pick and read why.
+ * dealt, open a pick, keep it for later and read why.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
@@ -27,9 +27,15 @@ test('the README demo', async ({ page }) => {
   await expect(picks.first()).toBeVisible({ timeout: 15_000 });
   await page.waitForTimeout(4800); // the deal
   await picks.nth(1).click();
-  await page.waitForTimeout(2600);
-  await page.mouse.wheel(0, 420);
-  await page.waitForTimeout(2600);
-  await page.mouse.wheel(0, -420);
+  await page.waitForTimeout(2200);
+  // Keep it for later: a note says so, with Undo.
+  await page.getByRole('button', { name: 'Save for later' }).click();
+  await page.waitForTimeout(2000);
+  // Then down the pick's detail to the exact shares and the games behind them.
+  const detail = await page.locator('#pick-detail').boundingBox();
+  if (detail) await page.mouse.move(detail.x + detail.width / 2, detail.y + detail.height * 0.7);
+  await page.mouse.wheel(0, 460);
+  await page.waitForTimeout(2800);
+  await page.mouse.wheel(0, -460);
   await page.waitForTimeout(1200);
 });
