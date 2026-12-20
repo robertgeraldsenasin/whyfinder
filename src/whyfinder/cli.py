@@ -7,7 +7,7 @@ Commands are added milestone by milestone (docs/plan/ROADMAP.md): `data` (M0), `
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 
@@ -48,6 +48,20 @@ def version() -> None:
 @app.callback()
 def main() -> None:
     """Whyfinder command line."""
+    import os
+
+    if os.environ.get("WHYFINDER_PEAK") == "1":
+        # data.yml sets this: each stage reports its peak memory, so a stage near the runner's
+        # 16 GB shows up before it fails.
+        import atexit
+        import resource
+        import sys
+
+        def report() -> None:
+            peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6  # kB on Linux
+            print(f"peak memory {peak:.2f} GB: whyfinder {' '.join(sys.argv[1:])}", file=sys.stderr)
+
+        atexit.register(report)
 
 
 @data_app.command("fetch")
@@ -56,9 +70,13 @@ def data_fetch(
     checksums: Annotated[Path, typer.Option(help="sha256sum-style file.")] = CHECKSUMS,
     only: Annotated[list[str] | None, typer.Option(help="Fetch only these sources.")] = None,
     record: Annotated[bool, typer.Option(help="Record checksums for new files.")] = False,
+    params: ParamsOption = Path("params.yaml"),
 ) -> None:
     """Download the raw files and verify their SHA-256 (FR-01)."""
-    names = only or list(REQUIRED)
+    source = param(load_params(params), "data.source", str)
+    if source not in REQUIRED:
+        raise typer.BadParameter(f"unknown data.source {source!r}", param_hint="params.yaml")
+    names = only or list(REQUIRED[source])
     unknown = [n for n in names if n not in SOURCES]
     if unknown:
         raise typer.BadParameter(f"unknown source(s): {', '.join(unknown)}", param_hint="--only")
@@ -74,10 +92,15 @@ def data_parse(
     """Stream-parse the raw files into Parquet (FR-02)."""
     p = load_params(params)
     stats = pipeline.stage_parse(
-        RAW, INTERIM, workers=workers, tolerance=param(p, "data.parse_tolerance", float)
+        RAW,
+        INTERIM,
+        workers=workers,
+        tolerance=param(p, "data.parse_tolerance", float),
+        source=param(p, "data.source", str),
     )
     for name, s in stats.items():
-        typer.echo(f"{name}: {s['written']} rows, {s['malformed']} malformed of {s['lines']}")
+        if isinstance(s, dict):
+            typer.echo(f"{name}: {s['written']} rows, {s['malformed']} malformed of {s['lines']}")
 
 
 @data_app.command("clean")
@@ -144,6 +167,15 @@ def data_stats() -> None:
     typer.echo(f"wrote {STATS_JSON}")
 
 
+DATA_SOURCES = {
+    "kaggle": (
+        "Kaggle Game Recommendations on Steam (v28) and FronkonGames Steam Games Dataset (v65),"
+        " train split only"
+    ),
+    "ucsd": "UCSD McAuley Lab Steam datasets (Version 2 reviews), train split only",
+}
+
+
 @export_app.command("demo")
 def export_demo(
     out: Annotated[Path, typer.Option(help="Where to write the slice.")] = DEMO_SLICE,
@@ -165,10 +197,138 @@ def export_demo(
         iterations=param(p, "demo.layout_iterations", int),
         split=pipeline.read_json(SPLIT_JSON),
         half_life=None if half_life is None else float(half_life),
+        source=DATA_SOURCES[p.get("data", {}).get("source", "ucsd")],
     )
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(payload, separators=(",", ":"), sort_keys=True) + "\n")
     typer.echo(f"wrote {out}: {len(payload['games'])} games from {payload['users']} users")
+
+
+def served_validation(
+    catalogue: Any, train: Any, valid: Any, p: dict[str, Any], split: dict[str, Any]
+) -> dict[str, Any]:
+    """The served catalogue on validation users, beside popularity and trending (ADR-0022)."""
+    import numpy as np
+    import pandas as pd
+
+    from whyfinder.core.blend import confidence
+    from whyfinder.eval.served import evaluate_served
+
+    index = pd.Series(np.arange(catalogue.n), index=catalogue.ids)
+    alpha, eps = (param(p, f"data.confidence.{k}", float) for k in ("alpha", "eps"))
+    t = train.loc[train["game"].isin(catalogue.ids[catalogue.played])]
+    v = valid.loc[
+        valid["game"].isin(catalogue.ids[catalogue.played]) & valid["user"].isin(t["user"])
+    ]
+    users = sorted(v["user"].unique().tolist())[: param(p, "eval.max_users", int)]
+    th = t.loc[t["user"].isin(users)].groupby("user")
+    vh = v.loc[v["user"].isin(users)].groupby("user")["game"]
+    histories, relevant = [], []
+    for u in users:
+        rows = th.get_group(u)
+        cols = index.loc[rows["game"].to_numpy()].to_numpy()
+        weights = confidence(rows["hours"].to_numpy(), alpha, eps)
+        history = list(zip(cols.tolist(), weights.tolist(), strict=True))
+        owned = set(cols.tolist())
+        held = {int(i) for i in index.loc[vh.get_group(u).to_numpy()].to_numpy()} - owned
+        if held:
+            histories.append(history)
+            relevant.append(held)
+    cutoff = pd.Timestamp(str(split["t1"]))
+    recent = t.loc[t["date"] >= cutoff - pd.Timedelta(days=30), "game"].value_counts()
+    trending = np.zeros(catalogue.n)
+    trending[index.loc[recent.index.to_numpy()].to_numpy()] = recent.to_numpy()
+    beta = param(p, "blend.beta", float)
+    return evaluate_served(
+        lambda j: catalogue.m_row(j, beta),
+        catalogue.ids,
+        histories,
+        relevant,
+        {"popularity": catalogue.plays.astype(float), "trending": trending},
+        seed=param(p, "seed", int),
+        resamples=param(p, "eval.bootstrap_resamples", int),
+    )
+
+
+@export_app.command("catalogue")
+def export_catalogue(
+    out: Annotated[Path, typer.Option(help="Directory for the served catalogue.")] = Path(
+        "data/export/catalogue"
+    ),
+    slice_path: Annotated[
+        Path, typer.Option("--slice", help="Demo slice whose layout anchors the map.")
+    ] = DEMO_SLICE,
+    params: ParamsOption = Path("params.yaml"),
+) -> None:
+    """Build the served model offline and write its rows in shards (ADR-0022)."""
+    import json
+
+    import pandas as pd
+
+    from whyfinder.export.catalogue import CatalogueParams, build_catalogue, write_catalogue
+    from whyfinder.export.model import model_params
+    from whyfinder.graph.build import Weights
+
+    p = load_params(params)
+    half_life = p.get("recency", {}).get("half_life_days")
+    w = p["graph"]["weights"]
+    cp = CatalogueParams(
+        played=param(p, "catalogue.played", int),
+        new_min_reviews=param(p, "catalogue.new_min_reviews", int),
+        new_max=param(p, "catalogue.new_max", int),
+        row_k=param(p, "catalogue.row_k", int),
+        shard_games=param(p, "catalogue.shard_games", int),
+        layout_neighbors=param(p, "catalogue.layout_neighbors", int),
+        lam=param(p, "ease.lambda", float),
+        beta=param(p, "blend.beta", float),
+        alpha=param(p, "graph.restart_alpha", float),
+        eps=param(p, "graph.push_eps", float),
+        top_m=param(p, "graph.top_m", int),
+        tags_per_game=param(p, "graph.tags_per_game", int),
+        coplay_per_game=param(p, "graph.coplay_per_game", int),
+        weights=Weights(**{k: float(w[k]) for k in ("tag", "developer", "publisher", "coplay")}),
+        half_life=None if half_life is None else float(half_life),
+        lsa_dim=param(p, "catalogue.lsa_dim", int),
+        lsa_min_df=param(p, "rag.lsa.min_df", int),
+        seed=param(p, "seed", int),
+    )
+    split = pipeline.read_json(SPLIT_JSON)
+    games = pd.read_parquet(PROCESSED / "games.parquet")
+    train = pd.read_parquet(PROCESSED / "train.parquet", columns=["user", "game", "hours", "date"])
+    anchors = {
+        int(g["id"]): (float(g["x"]), float(g["y"]))
+        for g in json.loads(slice_path.read_text())["games"]
+    }
+    catalogue = build_catalogue(
+        train,
+        games,
+        params=cp,
+        cutoff=str(split["t1"]),
+        anchors=anchors,
+    )
+    manifest = write_catalogue(
+        catalogue,
+        games,
+        out,
+        params=cp,
+        model_params=model_params(p),
+        split=split,
+        source=DATA_SOURCES[param(p, "data.source", str)],
+    )
+    report = served_validation(
+        catalogue, train, pd.read_parquet(PROCESSED / "valid.parquet"), p, split
+    )
+    (out / "eval.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    for name, m in report["models"].items():
+        means = m["means"]
+        typer.echo(
+            f"{name:9s} NDCG@10 {means['ndcg_at_10']:.4f}  Recall@20 {means['recall_at_20']:.4f}"
+        )
+    b = manifest["build"]
+    shards = manifest["shards"]["count"]
+    typer.echo(f"wrote {out}: {b['games']} games ({b['played']} played, {b['new']} newer)")
+    typer.echo(f"{shards} shards; c_B={manifest['cB']:.6g} c_Pi={manifest['cPi']:.6g}")
+    typer.echo(f"seconds: {b['seconds']}")
 
 
 @export_app.command("model")
@@ -213,7 +373,7 @@ def export_reviews(
     ids = [int(g["id"]) for g in games]
     t1 = pd.Timestamp(str(pipeline.read_json(SPLIT_JSON)["t1"]))
     meta = pd.read_parquet(
-        INTERIM / "reviews.parquet",
+        INTERIM / pipeline.QUOTE_REVIEWS[param(p, "data.source", str)],
         columns=["review_id", "username", "game", "hours", "date"],
         filters=[("game", "in", ids)],
     )
@@ -457,11 +617,17 @@ def serve_run(
     host: Annotated[str, typer.Option(help="Interface to bind.")] = "127.0.0.1",
     port: Annotated[int, typer.Option(help="Port to listen on.")] = 8000,
     slice_path: SliceOption = WEB_SLICE,
+    catalogue: Annotated[
+        Path | None,
+        typer.Option(help="Serve this catalogue directory (ADR-0022) instead of the slice."),
+    ] = None,
     params: ParamsOption = Path("params.yaml"),
 ) -> None:
     """Serve the API (needs the `serve` group); reviews.json next to the slice adds /reviews and
-    quoted evidence, after about 20 s of indexing. With WHYFINDER_LLM_MODEL set (and optionally
-    WHYFINDER_LLM_URL), explanations are generated by that Ollama model and checked.
+    quoted evidence, after about 20 s of indexing. With --catalogue the served catalogue answers,
+    and /ask works (ADR-0023). With WHYFINDER_LLM_MODEL set (and optionally WHYFINDER_LLM_URL),
+    explanations are generated by that Ollama model and checked; WHYFINDER_ASK_LLM_URL, _KEY and
+    _MODEL let any OpenAI-compatible model reword the ask box's answers, checked too.
     WHYFINDER_CORS_ORIGINS (comma-separated) replaces the browser origins allowed to call it."""
     import os
 
@@ -472,7 +638,11 @@ def serve_run(
     from whyfinder.serve.model import ServedModel
 
     reviews = slice_path.parent / "reviews.json"
-    model = ServedModel.load(slice_path, params, reviews if reviews.exists() else None)
+    model = (
+        ServedModel.load_catalogue(catalogue, params, reviews if reviews.exists() else None)
+        if catalogue is not None
+        else ServedModel.load(slice_path, params, reviews if reviews.exists() else None)
+    )
     name = os.environ.get("WHYFINDER_LLM_MODEL")
     url = os.environ.get("WHYFINDER_LLM_URL", "http://127.0.0.1:11434")
     llm = Ollama(name, url=url) if name else None

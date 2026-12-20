@@ -114,3 +114,76 @@ def test_clean_games_decodes_html_entities() -> None:
     assert out.loc[0, "tags"] == ["Hack & Slash"]
     assert unescape(3) == 3
     assert unescape(None) is None
+
+
+def _reference_clean(df: pd.DataFrame, known: set[int], salt: str, q: float) -> pd.DataFrame:
+    """The plain pandas version the factorised one replaced: same rows, same order."""
+    df = df.loc[df["username"].notna() & df["game"].notna()]
+    df = df.loc[df["game"].isin(list(known))]
+    df = pd.DataFrame(
+        {
+            "user": [hash_user(n, salt) for n in df["username"]],
+            "game": df["game"].astype("int64").to_numpy(),
+            "hours": df["hours"].astype("float64").to_numpy(),
+            "date": parse_dates(df["date"]).to_numpy(),
+            "review_id": df["review_id"].astype("int64").to_numpy(),
+        }
+    )
+    df = df.sort_values(
+        ["user", "game", "hours", "date", "review_id"],
+        ascending=[True, True, False, False, True],
+        na_position="last",
+        kind="mergesort",
+    ).drop_duplicates(["user", "game"], keep="first")
+    present = df["hours"].dropna()
+    clip = float(present.quantile(q, interpolation="linear")) if len(present) else 0.0
+    return pd.DataFrame(
+        {
+            "user": df["user"].to_numpy(),
+            "game": df["game"].to_numpy(),
+            "hours": df["hours"].clip(0.0, clip).fillna(0.0).to_numpy(),
+            "hours_missing": df["hours"].isna().to_numpy(),
+            "date": df["date"].to_numpy(),
+            "review_id": df["review_id"].to_numpy(),
+        }
+    )
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_clean_interactions_matches_the_plain_pandas_reference(seed: int) -> None:
+    import numpy as np
+
+    rng = np.random.default_rng(seed)
+    n = 400
+    names = [f"user{i}" for i in range(25)]
+    dates = ["2019-03-01", "2021-12-31", "December 2, 2017", "soon", None, "2022-01-05"]
+    rows = []
+    for i in range(n):
+        name = None if rng.random() < 0.03 else names[rng.integers(len(names))]
+        game = None if rng.random() < 0.03 else int(rng.integers(1, 30))
+        hours = None if rng.random() < 0.15 else float(rng.choice([0.5, 2.0, 2.0, 10.0, 99.0]))
+        rows.append(
+            (
+                int(rng.permutation(10_000)[i % 10_000]) + i * 10_000,
+                name,
+                game,
+                hours,
+                dates[rng.integers(len(dates))],
+            )
+        )
+    df = reviews(rows)
+    known = set(range(1, 25))
+    got, stats = clean_interactions(df, known, salt="s", clip_quantile=0.9)
+    want = _reference_clean(df, known, "s", 0.9)
+    pd.testing.assert_frame_equal(
+        got.reset_index(drop=True), want.reset_index(drop=True), check_dtype=False
+    )
+    # The pipeline reads the reviews Arrow-backed; the result must not depend on it.
+    import pyarrow as pa
+
+    for dtype in (pd.ArrowDtype(pa.string()), pd.StringDtype("pyarrow")):
+        arrow = df.astype({"username": dtype, "date": dtype})
+        via_arrow, _ = clean_interactions(arrow, known, salt="s", clip_quantile=0.9)
+        pd.testing.assert_frame_equal(via_arrow, got)
+    assert stats.rows_out == len(want)
+    assert stats.dropped_no_user == int(df["username"].isna().sum())

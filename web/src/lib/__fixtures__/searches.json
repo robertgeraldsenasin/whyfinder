@@ -1,0 +1,490 @@
+{
+ "about": "Title searches both twins must agree on: web/src/lib/search.ts and src/whyfinder/serve/titles.py. Regenerate from the TypeScript twin only after a deliberate change.",
+ "games": [
+  {
+   "title": "DARK SOULS™ III",
+   "plays": 990,
+   "reviews": 0
+  },
+  {
+   "title": "Grand Theft Auto V Legacy",
+   "plays": 980,
+   "reviews": 0
+  },
+  {
+   "title": "Counter-Strike 2",
+   "plays": 970,
+   "reviews": 0
+  },
+  {
+   "title": "Counter-Strike",
+   "plays": 960,
+   "reviews": 0
+  },
+  {
+   "title": "Baldur's Gate 3",
+   "plays": 950,
+   "reviews": 0
+  },
+  {
+   "title": "Half-Life 2",
+   "plays": 940,
+   "reviews": 0
+  },
+  {
+   "title": "Sid Meier's Civilization® VI",
+   "plays": 930,
+   "reviews": 0
+  },
+  {
+   "title": "Hades II",
+   "plays": 920,
+   "reviews": 0
+  },
+  {
+   "title": "NieR:Automata™",
+   "plays": 910,
+   "reviews": 0
+  },
+  {
+   "title": "Red Dead Redemption 2",
+   "plays": 900,
+   "reviews": 0
+  },
+  {
+   "title": "Left 4 Dead 2",
+   "plays": 890,
+   "reviews": 0
+  },
+  {
+   "title": "Stardew Valley",
+   "plays": 880,
+   "reviews": 0
+  },
+  {
+   "title": "Hollow Knight",
+   "plays": 870,
+   "reviews": 0
+  },
+  {
+   "title": "The Witcher 3: Wild Hunt",
+   "plays": 860,
+   "reviews": 0
+  },
+  {
+   "title": "The Elder Scrolls V: Skyrim Special Edition",
+   "plays": 850,
+   "reviews": 0
+  },
+  {
+   "title": "Cities: Skylines",
+   "plays": 840,
+   "reviews": 0
+  },
+  {
+   "title": "Rust",
+   "plays": 830,
+   "reviews": 0
+  },
+  {
+   "title": "Dust: An Elysian Tail",
+   "plays": 820,
+   "reviews": 0
+  },
+  {
+   "title": "Pokémon Fan Game",
+   "plays": 810,
+   "reviews": 0
+  },
+  {
+   "title": "Call of Duty®: Black Ops III",
+   "plays": 800,
+   "reviews": 0
+  },
+  {
+   "title": "CODE VEIN",
+   "plays": 790,
+   "reviews": 0
+  },
+  {
+   "title": "CS2D",
+   "plays": 0,
+   "reviews": 4000
+  },
+  {
+   "title": "Rusty Lake: Roots",
+   "plays": 0,
+   "reviews": 2000
+  },
+  {
+   "title": "The Constructor",
+   "plays": 0,
+   "reviews": 100
+  },
+  {
+   "title": "Dark Souls Clone",
+   "plays": 0,
+   "reviews": 100
+  },
+  {
+   "title": "Portal 2",
+   "plays": 1200,
+   "reviews": 0
+  },
+  {
+   "title": "Portal",
+   "plays": 1100,
+   "reviews": 0
+  },
+  {
+   "title": "Portal Knights",
+   "plays": 300,
+   "reviews": 0
+  },
+  {
+   "title": "Hades",
+   "plays": 1000,
+   "reviews": 0
+  }
+ ],
+ "cases": [
+  {
+   "q": "dark souls 3",
+   "hits": [
+    "DARK SOULS™ III"
+   ],
+   "find": "DARK SOULS™ III",
+   "exact": "DARK SOULS™ III"
+  },
+  {
+   "q": "dark souls iii",
+   "hits": [
+    "DARK SOULS™ III"
+   ],
+   "find": "DARK SOULS™ III",
+   "exact": "DARK SOULS™ III"
+  },
+  {
+   "q": "dark souls",
+   "hits": [
+    "DARK SOULS™ III",
+    "Dark Souls Clone"
+   ],
+   "find": "DARK SOULS™ III",
+   "exact": null
+  },
+  {
+   "q": "gta v",
+   "hits": [
+    "Grand Theft Auto V Legacy"
+   ],
+   "find": "Grand Theft Auto V Legacy",
+   "exact": null
+  },
+  {
+   "q": "gtav",
+   "hits": [
+    "Grand Theft Auto V Legacy"
+   ],
+   "find": "Grand Theft Auto V Legacy",
+   "exact": null
+  },
+  {
+   "q": "gta5",
+   "hits": [
+    "Grand Theft Auto V Legacy"
+   ],
+   "find": "Grand Theft Auto V Legacy",
+   "exact": null
+  },
+  {
+   "q": "counter strike",
+   "hits": [
+    "Counter-Strike",
+    "Counter-Strike 2"
+   ],
+   "find": "Counter-Strike",
+   "exact": "Counter-Strike"
+  },
+  {
+   "q": "counter strike 2",
+   "hits": [
+    "Counter-Strike 2"
+   ],
+   "find": "Counter-Strike 2",
+   "exact": "Counter-Strike 2"
+  },
+  {
+   "q": "baldurs gate 3",
+   "hits": [
+    "Baldur's Gate 3"
+   ],
+   "find": "Baldur's Gate 3",
+   "exact": "Baldur's Gate 3"
+  },
+  {
+   "q": "baldur's gate",
+   "hits": [
+    "Baldur's Gate 3"
+   ],
+   "find": "Baldur's Gate 3",
+   "exact": null
+  },
+  {
+   "q": "half life 2",
+   "hits": [
+    "Half-Life 2"
+   ],
+   "find": "Half-Life 2",
+   "exact": "Half-Life 2"
+  },
+  {
+   "q": "civ 6",
+   "hits": [
+    "Sid Meier's Civilization® VI"
+   ],
+   "find": "Sid Meier's Civilization® VI",
+   "exact": null
+  },
+  {
+   "q": "hades 2",
+   "hits": [
+    "Hades II"
+   ],
+   "find": "Hades II",
+   "exact": "Hades II"
+  },
+  {
+   "q": "hades",
+   "hits": [
+    "Hades",
+    "Hades II"
+   ],
+   "find": "Hades",
+   "exact": "Hades"
+  },
+  {
+   "q": "nier automata",
+   "hits": [
+    "NieR:Automata™"
+   ],
+   "find": "NieR:Automata™",
+   "exact": "NieR:Automata™"
+  },
+  {
+   "q": "pokemon",
+   "hits": [
+    "Pokémon Fan Game"
+   ],
+   "find": "Pokémon Fan Game",
+   "exact": null
+  },
+  {
+   "q": "rdr2",
+   "hits": [
+    "Red Dead Redemption 2"
+   ],
+   "find": "Red Dead Redemption 2",
+   "exact": null
+  },
+  {
+   "q": "bg3",
+   "hits": [
+    "Baldur's Gate 3"
+   ],
+   "find": "Baldur's Gate 3",
+   "exact": null
+  },
+  {
+   "q": "l4d2",
+   "hits": [
+    "Left 4 Dead 2"
+   ],
+   "find": "Left 4 Dead 2",
+   "exact": null
+  },
+  {
+   "q": "hl2",
+   "hits": [
+    "Half-Life 2"
+   ],
+   "find": "Half-Life 2",
+   "exact": null
+  },
+  {
+   "q": "esv",
+   "hits": [
+    "The Elder Scrolls V: Skyrim Special Edition"
+   ],
+   "find": "The Elder Scrolls V: Skyrim Special Edition",
+   "exact": null
+  },
+  {
+   "q": "cs",
+   "hits": [
+    "Counter-Strike",
+    "Cities: Skylines",
+    "CS2D"
+   ],
+   "find": "Counter-Strike",
+   "exact": null
+  },
+  {
+   "q": "ci",
+   "hits": [
+    "Sid Meier's Civilization® VI",
+    "Cities: Skylines"
+   ],
+   "find": "Sid Meier's Civilization® VI",
+   "exact": null
+  },
+  {
+   "q": "cod",
+   "hits": [
+    "Call of Duty®: Black Ops III",
+    "CODE VEIN"
+   ],
+   "find": "Call of Duty®: Black Ops III",
+   "exact": null
+  },
+  {
+   "q": "stardwe valley",
+   "hits": [
+    "Stardew Valley"
+   ],
+   "find": null,
+   "exact": null
+  },
+  {
+   "q": "hollow knigth",
+   "hits": [
+    "Hollow Knight"
+   ],
+   "find": null,
+   "exact": null
+  },
+  {
+   "q": "rust",
+   "hits": [
+    "Rust",
+    "Rusty Lake: Roots",
+    "Dust: An Elysian Tail"
+   ],
+   "find": "Rust",
+   "exact": "Rust"
+  },
+  {
+   "q": "witcher wild",
+   "hits": [
+    "The Witcher 3: Wild Hunt"
+   ],
+   "find": "The Witcher 3: Wild Hunt",
+   "exact": null
+  },
+  {
+   "q": "the witcher",
+   "hits": [
+    "The Witcher 3: Wild Hunt"
+   ],
+   "find": "The Witcher 3: Wild Hunt",
+   "exact": null
+  },
+  {
+   "q": "portal",
+   "hits": [
+    "Portal",
+    "Portal 2",
+    "Portal Knights"
+   ],
+   "find": "Portal",
+   "exact": "Portal"
+  },
+  {
+   "q": "portal 2",
+   "hits": [
+    "Portal 2"
+   ],
+   "find": "Portal 2",
+   "exact": "Portal 2"
+  },
+  {
+   "q": "constructor",
+   "hits": [
+    "The Constructor"
+   ],
+   "find": "The Constructor",
+   "exact": null
+  },
+  {
+   "q": "COUNTER-STRIKE™",
+   "hits": [
+    "Counter-Strike",
+    "Counter-Strike 2"
+   ],
+   "find": "Counter-Strike",
+   "exact": "Counter-Strike"
+  },
+  {
+   "q": "",
+   "hits": [],
+   "find": null,
+   "exact": null
+  },
+  {
+   "q": "a",
+   "hits": [],
+   "find": null,
+   "exact": null
+  },
+  {
+   "q": "x",
+   "hits": [],
+   "find": null,
+   "exact": null
+  },
+  {
+   "q": "v",
+   "hits": [],
+   "find": null,
+   "exact": null
+  },
+  {
+   "q": "zzzzqqq",
+   "hits": [],
+   "find": null,
+   "exact": null
+  },
+  {
+   "q": "  ",
+   "hits": [],
+   "find": null,
+   "exact": null
+  },
+  {
+   "q": "dust",
+   "hits": [
+    "Dust: An Elysian Tail",
+    "Rust",
+    "Rusty Lake: Roots"
+   ],
+   "find": "Dust: An Elysian Tail",
+   "exact": null
+  },
+  {
+   "q": "skyrim",
+   "hits": [
+    "The Elder Scrolls V: Skyrim Special Edition"
+   ],
+   "find": "The Elder Scrolls V: Skyrim Special Edition",
+   "exact": null
+  },
+  {
+   "q": "souls 3 dark",
+   "hits": [
+    "DARK SOULS™ III"
+   ],
+   "find": "DARK SOULS™ III",
+   "exact": null
+  }
+ ]
+}

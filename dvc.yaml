@@ -4,12 +4,13 @@ stages:
   fetch:
     cmd: uv run whyfinder data fetch --out data/raw
     deps: [data/checksums.txt, src/whyfinder/data/fetch.py, src/whyfinder/data/sources.py]
+    params: [data.source]
     outs:
       - data/raw: {persist: true, cache: false}  # verified in place; never deleted or re-downloaded
   parse:
     cmd: uv run whyfinder data parse --workers 4
-    deps: [data/raw, src/whyfinder/data/parse.py]
-    params: [data.parse_tolerance]
+    deps: [data/raw, src/whyfinder/data/parse.py, src/whyfinder/data/kaggle.py]
+    params: [data.source, data.parse_tolerance]
     outs: [data/interim]
   clean:
     cmd: uv run whyfinder data clean
@@ -54,10 +55,16 @@ stages:
       - data/export/demo-slice.json: {cache: false}
   export_reviews:
     cmd: uv run whyfinder export reviews
-    deps: [data/interim/reviews.parquet, data/interim/review_text.parquet, data/export/demo-slice.json, data/split.json, src/whyfinder/export/reviews.py]
-    params: [demo.quotes_per_game, demo.terms_per_game, demo.reviews_per_game, data.user_salt]
+    deps: [data/interim, data/export/demo-slice.json, data/split.json, src/whyfinder/export/reviews.py]
+    params: [data.source, demo.quotes_per_game, demo.terms_per_game, demo.reviews_per_game, data.user_salt]
     outs:
       - data/export/reviews.json: {cache: false}
+  export_catalogue:
+    cmd: uv run whyfinder export catalogue
+    deps: [data/processed/train.parquet, data/processed/valid.parquet, data/processed/games.parquet, data/split.json, data/export/demo-slice.json, src/whyfinder/export/catalogue.py, src/whyfinder/eval/served.py, src/whyfinder/rag/games.py, src/whyfinder/rag/lsa.py, src/whyfinder/rag/text.py, src/whyfinder/core, src/whyfinder/graph]
+    params: [seed, data.source, catalogue, ease, graph, blend, recency, dpp, eval.k, eval.max_users, eval.bootstrap_resamples, data.confidence, rag.lsa.min_df]
+    outs:
+      - data/export/catalogue: {cache: false}
   eval_valid:
     cmd: uv run whyfinder eval --data data/processed --split valid --out data/export/eval-valid.json
     deps:

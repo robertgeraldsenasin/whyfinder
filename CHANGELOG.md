@@ -5,6 +5,32 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Quality of life (ADR-0025, #122, FR-26 to FR-28, FR-23):
+  - Your sky, hours, filters, hidden and saved games are remembered in this browser, and a returning visitor gets their hand at once.
+  - Share your sky with a link (the phone's share sheet, or a copy); opening one can be undone with "Back to mine".
+  - Title search forgives ™, punctuation, roman numerals, word order, initials and one typo: "dark souls 3", "gta v", "rdr2", "baldurs gate 3" and "civ 6" now find their game.
+  - On a pick: Save for later, Not for me (hidden from later hands) and I've played it (joins your sky); Deal another hand and Back to the first hand.
+  - A filters panel for price, release years and tags, with a live count.
+  - Steam's review label and share on cards and in the detail.
+  - Undo notes for removing a game, starting over, hiding and saving; Start over; `/` focuses the box.
+- A changed sky keeps its hand on screen, marked out of date, instead of hiding it.
+- The API's `/search` finds titles the way the site does, checked on shared goldens: "dark souls 3", "gta v" and "rdr2" now find their game there too (ADR-0026, #124).
+
+- A redesign that puts the picks first (ADR-0024, #118, FR-22): one box adds a game or asks in your own words; the hand is ten art cards, each with its Steam art, rank and suit, closeness tier and the reason that carried it most ("Because you love Rust and Arma 3"); on phones and tablets, tabs for Your hand, Star map and Your sky sit under a short band of sky, and a pick opens in a sheet that stops below the band so its reason lines stay in view (from the side when the phone is held sideways), with previous and next, and closed by Esc, Back or a drag down. Starter hands, your sky, the ask box's answers and the inspect card show the games' art too; the catalogue now records where a newer game's header image is.
+- The deal has the stage again (ADR-0024, #120): from Find until the Ace's confetti has fallen, the sky takes the screen on a phone and, by day, the night window opens to the whole page; Skip sits on the sky. Then the hand is dealt in card by card and, on a phone, the Ace's card turns over in its sheet.
+- A light theme, Matinee (ADR-0024): System follows the device, with Light and Dark in Settings, set before the first paint. By day the sky is a night window on paper. axe finds no WCAG 2.1 AA violation on any view in either theme, the open sheet included.
+- The served catalogue (ADR-0022, #112, FR-25): 13,138 games instead of 1,000. The model is built offline on every data run (EASE^R on the 12,000 most-played games, the graph and Π over all of them) and shipped as rows in shards. The site fetches only the rows of the games in your sky, so it no longer builds EASE^R to recommend, and scores, picks, attributions and counterfactuals equal the Python build's exactly, checked by a golden test. 1,138 games newer than the play data, with at least 2,000 Steam reviews each, reach you through their tags and studios and are marked as new. The sky draws stars by level of detail. Under the hood still replays the live build on the 1,000 most-played games. On validation the served model scores 0.0699 NDCG@10 against trending popularity's 0.0269 and popularity's 0.0200 (`results/validation/served-catalogue-2026-12-18.json`).
+- The ask box (ADR-0023, #114, FR-24): ask in your own words ("cozy farming with friends, under $20"). Games are retrieved over their titles, tags, studios and descriptions (BM25, plus LSA on the API), fused with your taste by reciprocal rank fusion when your sky has games, and each answer is one sentence built only from what was retrieved: the words it matched and the exact share of its score from each of your games. `POST /ask` on the API may have an OpenAI-compatible model reword the sentences, under a checker that falls back to the template; the browser answers on its own when no API is reachable.
+- The ask box retrieves by meaning in the browser too (ADR-0023, #115): the export ships its LSA space with the catalogue (`ask.json`, `ask.bin`: int8 term directions with a scale each, int8 game vectors, 2.7 MB fetched on the first question), and the browser fuses BM25 and LSA by RRF exactly as the API does, checked against the Python twin on a shared fixture. The API reads the same space instead of fitting its own.
+- A question asked with an empty sky is fused with popularity (plays in the training window), so "open world racing" starts with Forza Horizon 5 rather than whichever small game repeats those words most (ADR-0023).
+- `space.yml` deploys the API to a Hugging Face Docker Space, by hand: Docker Spaces need a paid plan since 2026, so the demo stays static (ADR-0008). The site uses the Space only if it serves the catalogue when the site is built; the Pages health check also checks the shipped LSA space.
+- `whyfinder serve run --catalogue` serves the catalogue built offline; M, B and Π stay sparse rows (`core/rows.py`), so the API holds 13,000 games in a few megabytes.
+
+- A bigger, newer catalogue (ADR-0021, #111): Kaggle's Game Recommendations on Steam (41M reviews to the end of 2022, of which 35.3M recommendations become interactions) and FronkonGames' Steam Games Dataset (155k games to December 2026, with descriptions, tags by votes and studios), selected by `data.source: kaggle`. The UCSD reviews stay as the source of player quotes. Kaggle archives are fetched at pinned versions with a token that never follows a redirect, and verified member by member; cleaning now factorises before hashing and sorts with one `lexsort`, so 41M rows fit a CI runner.
+- The sky has zoom and recentre buttons in a corner of its band, and +, − and 0 do the same from the keyboard (#102, FR-22). On a touch screen two fingers pinch to zoom and pan, starting on bare sky or on a pick; a double tap on empty sky zooms in there. One finger still scrolls the page.
+
 ### Changed
 
 - Generation, third round (ADR-0009, #99): an answer rejected for running past 60 words is retried as one sentence, held to one by the schema. llama3.1:8b, the default, falls back to the template for 5% of picks instead of 30%, and every model passes within two tries at least 95% of the time. gemma3:12b now judges entailment next to qwen2.5:7b, from a family none of the compared models belongs to; it calls 99% of the template sentences entailed and none contradicted, and finds 13% to 37% of model sentences contradicting the facts, including 37% for qwen2.5:1.5b, which qwen2.5:7b had judged the least contradictory. Model-written sentences stay opt-in.
@@ -13,6 +39,18 @@ and [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Failing well (ADR-0026, #124, NFR-11):
+  - A question, a hand or the check that fails after loading shows a note with "Try again" instead of replacing the page with "The sky did not load".
+  - A worker that fails to load or dies fails every waiting call with "Reload the page", instead of leaving the page on "Setting the stage".
+  - Model files are fetched twice more after a dropped connection, 408, 429 or 5xx; a failed shard or ask index is fetched again by the next action instead of failing it for good.
+  - A missing `model.json` or `demo-slice.json` says which file and why, instead of "Unexpected token '<'".
+  - The catalogue engine keeps its 96 most recently used dense rows instead of every row it builds, so the β slider no longer grows the tab without bound.
+  - On a 360 px phone the sky is as wide as the screen: the canvases follow the page when it narrows after the first paint, and the title can no longer widen it.
+  - A `question` or `query` of only spaces, tabs or line breaks is 422, not an empty answer.
+  - `data/split.py` type-checks with the newer pandas-stubs (#109).
+- On a phone the sky could get stuck (#102): it had no pinch, so after framing your picks there was no way to zoom out, and a page pinch-zoomed from a panel could not be pinched back out over the sky, which fills most of the screen. A pinch on the sky now zooms the sky, and while the page itself is zoomed the sky hands pinches back to the browser.
+- Choosing another pick no longer throws away your zoom: the camera keeps where you put it and pans (zooming out only if it must) to bring the pick and its reasons into view. New picks, a changed sky, or turning the phone fit the stars to the band again, measured on each axis so a short, wide band and a tall one both fit.
+- A tapped star near the right or bottom edge opened its card partly off the screen; the card now flips to the star's other side and stays inside the window. Stars and labels no longer draw over the header when zoomed in.
 - `llm.yml` kept a 7-8B generator and two judges in memory at once, past the runner's 16 GB, and the job was killed; Ollama now keeps one model loaded, fill mode keeps its cache when a run dies, and the step resumes after Ollama drops a connection.
 - The claim checker missed a game outside the facts whose title extends an allowed one: with "The Binding of Isaac" in the history, "The Binding of Isaac: Rebirth" passed, because allowed titles were blanked out of the sentence first. Both checkers (Python and the browser twin) now match every title longest first, allowed or not; the shared cases cover it, and every cached generation's verdict is unchanged.
 - The Python model behind the goldens and the API blended without the top-500-per-row cut that the browser engine and the evaluation harness apply. It cut nothing on a 500-game slice, so nothing showed until the slice grew; it applies the cut now.

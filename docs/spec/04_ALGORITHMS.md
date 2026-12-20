@@ -95,6 +95,10 @@ $$M = \beta\,\frac{B}{c_B} + (1-\beta)\,\frac{\Pi}{c_\Pi}, \qquad \operatorname{
   every attribution is exact with respect to what is served; the cost of truncation is reported as an
   NDCG delta against the dense blend.
 - Scoring a user: O(|H(u)| · K_M), then exclude owned games, apply filters, take the top 100.
+- **The served catalogue (ADR-0022)** is the same blend built offline over 13,138 games: EASE^R on the
+  12,000 most-played, the graph and Π over all of them, each row cut to K = 100 and shipped in
+  shards. B, Π and the co-play cosines are rounded to float32 before blending, so every engine
+  rebuilds identical rows; a request reads only the rows of its history, O(|H| · K).
 
 ## A6 · DPP re-ranking (Chen, Zhang, Zhou, NeurIPS 2018)
 
@@ -154,6 +158,10 @@ neighbour-selection heuristic, seeded RNG so builds are reproducible. Oracles: e
 
 score(d) = Σ_r 1 / (60 + rank_r(d)) over the BM25 and dense rankings.
 
+The ask box (ADR-0023) uses it twice: BM25 and LSA rankings of the catalogue's game documents, then
+that retrieval ranking against the model's ranking by score from your games. Only retrieved games
+take part in the second fusion, so the words decide what is eligible and taste decides the order.
+
 ## Complexity summary
 
 | Algorithm | Offline | Per request | Hand-written | Oracle |
@@ -162,6 +170,8 @@ score(d) = Σ_r 1 / (60 + rank_r(d)) over the BM25 and dense rankings.
 | EASE^R | O(n³) (n ≤ N_max) | via M | Yes | numpy inverse |
 | PPR push | O(n / (αε)) total | via M | Yes | Power iteration |
 | Blend scoring | O(n · K_M) build | O(|H| · K_M) | Yes | Dense blend |
+| Served catalogue | O(n_p³) EASE^R + n pushes + O(n²) cut | O(|H| · K) rows fetched | Yes | Dense blend on a fixture |
+| Ask box retrieval | O(total tokens) BM25 + SVD | O(|q| · postings + n · d) | Yes | Python twin |
 | DPP greedy MAP | — | O(100 · 10²) | Yes | Brute force (12 items) |
 | Counterfactual (live) | — | O(|H|) pipeline runs | Yes | Exact enumeration |
 | iALS | O(f²N + f³(m+n)) per sweep | O(nf) | Yes | `implicit` |

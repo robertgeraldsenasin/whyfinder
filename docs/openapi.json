@@ -1,6 +1,191 @@
 {
   "components": {
     "schemas": {
+      "AskIn": {
+        "additionalProperties": false,
+        "description": "A question in your own words, with the games you love if you like (ADR-0023).",
+        "properties": {
+          "k": {
+            "default": 10,
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "K",
+            "type": "integer"
+          },
+          "liked_game_ids": {
+            "items": {
+              "examples": [
+                "367520"
+              ],
+              "pattern": "^[0-9]{1,10}$",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Liked Game Ids",
+            "type": "array"
+          },
+          "question": {
+            "examples": [
+              "cozy co-op farming under $20"
+            ],
+            "maxLength": 300,
+            "minLength": 1,
+            "pattern": "[^ \\t\\n\\r]",
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "AskIn",
+        "type": "object"
+      },
+      "AskOut": {
+        "properties": {
+          "liked_game_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Liked Game Ids",
+            "type": "array"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "picks": {
+            "items": {
+              "$ref": "#/components/schemas/AskPick"
+            },
+            "title": "Picks",
+            "type": "array"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "retrieval": {
+            "enum": [
+              "bm25+lsa, fused with your taste by RRF",
+              "bm25+lsa, fused with popularity by RRF"
+            ],
+            "title": "Retrieval",
+            "type": "string"
+          },
+          "unknown_game_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Unknown Game Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "question",
+          "picks",
+          "liked_game_ids",
+          "unknown_game_ids",
+          "retrieval",
+          "model_version"
+        ],
+        "title": "AskOut",
+        "type": "object"
+      },
+      "AskPick": {
+        "properties": {
+          "dense_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dense Rank"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "game_id": {
+            "title": "Game Id",
+            "type": "string"
+          },
+          "matched": {
+            "items": {
+              "$ref": "#/components/schemas/Matched"
+            },
+            "title": "Matched",
+            "type": "array"
+          },
+          "newer_than_play_data": {
+            "title": "Newer Than Play Data",
+            "type": "boolean"
+          },
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "sentence": {
+            "title": "Sentence",
+            "type": "string"
+          },
+          "sparse_rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sparse Rank"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "written_by": {
+            "enum": [
+              "template",
+              "model"
+            ],
+            "title": "Written By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "game_id",
+          "title",
+          "rank",
+          "sentence",
+          "written_by",
+          "matched",
+          "reasons",
+          "newer_than_play_data",
+          "description",
+          "sparse_rank",
+          "dense_rank"
+        ],
+        "title": "AskPick",
+        "type": "object"
+      },
       "Attribution": {
         "properties": {
           "contribution": {
@@ -229,6 +414,7 @@
               {
                 "maxLength": 300,
                 "minLength": 1,
+                "pattern": "[^ \\t\\n\\r]",
                 "type": "string"
               },
               {
@@ -462,6 +648,34 @@
         "title": "Item",
         "type": "object"
       },
+      "Matched": {
+        "properties": {
+          "fields": {
+            "items": {
+              "enum": [
+                "title",
+                "tags",
+                "genres",
+                "studios",
+                "description"
+              ],
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "term": {
+            "title": "Term",
+            "type": "string"
+          }
+        },
+        "required": [
+          "term",
+          "fields"
+        ],
+        "title": "Matched",
+        "type": "object"
+      },
       "PathOut": {
         "properties": {
           "from_game_id": {
@@ -636,6 +850,7 @@
               {
                 "maxLength": 300,
                 "minLength": 1,
+                "pattern": "[^ \\t\\n\\r]",
                 "type": "string"
               },
               {
@@ -893,6 +1108,85 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/ask": {
+      "post": {
+        "description": "Games for a question in your own words (ADR-0023): BM25 and LSA retrieval over the\ncatalogue, fused by RRF with your taste when you name games you love, each pick with one\nsentence built from what was retrieved (and, with a model configured, reworded under the\nclaim checker).",
+        "operationId": "ask_ask_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The body is not valid JSON"
+          },
+          "413": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The body is over 16 KB"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The request does not match the schema"
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Too many requests from this client in the current minute"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "This server serves the slice, not the catalogue the ask box needs"
+          }
+        },
+        "summary": "Ask"
+      }
+    },
     "/explain": {
       "post": {
         "description": "Why a game is (or is not) picked: exact attributions, a counterfactual and paths.",
@@ -1203,7 +1497,7 @@
     },
     "/search": {
       "get": {
-        "description": "Up to ten catalogue titles: those starting with q, then those containing it.",
+        "description": "Up to ten catalogue titles for what was typed: words in any order, initials, one typo.",
         "operationId": "search_search_get",
         "parameters": [
           {

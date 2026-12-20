@@ -16,6 +16,7 @@
  * price or year fails any filter on it.
  */
 import type { SliceGame } from '../engine/types';
+import { titleIndex } from './search';
 
 export interface Filters {
   tags: string[];
@@ -87,18 +88,10 @@ export function describe(f: Filters): string[] {
   return out;
 }
 
-/** The game a phrase names: exact title, then a title starting with it, then containing it; ties to the most played. */
+/** The game a phrase names (lib/search.ts): the same words first, then the title's start, its words
+ * in any order or its initials, ties to the most played. */
 export function findGame(phrase: string, games: SliceGame[]): number | null {
-  const want = fold(phrase);
-  if (want.length < 2) return null;
-  let best: [number, number] | null = null; // [index, quality] — higher is better
-  games.forEach((g, i) => {
-    const t = fold(g.title);
-    const quality = t === want ? 3 : t.startsWith(want) ? 2 : want.length >= 4 && t.includes(want) ? 1 : 0;
-    if (!quality) return;
-    if (!best || quality > best[1] || (quality === best[1] && g.plays > games[best[0]].plays)) best = [i, quality];
-  });
-  return best ? best[0] : null;
+  return titleIndex(games).find(phrase);
 }
 
 function tagFor(phrase: string, vocabulary: Map<string, string>): string | null {
@@ -117,8 +110,7 @@ const LIKE = /^(?:games?\s+)?(?:like|similar to)\s+(.+)$/;
 function isTitle(phrase: string, games: SliceGame[]): boolean {
   const c = phrase.trim().toLowerCase();
   const m = c.match(LIKE);
-  const name = fold(m ? m[1] : c);
-  return name.length > 1 && games.some((g) => fold(g.title) === name);
+  return titleIndex(games).exact(m ? m[1] : c) !== null;
 }
 
 /** Split on commas, semicolons, "and" and "with", but keep titles like "Papers, Please" whole. */
@@ -181,8 +173,8 @@ export function parseQuery(text: string, games: SliceGame[]): ParsedQuery {
         if (!tags.includes(tag)) tags.push(tag);
         continue;
       }
-      const i = findGame(c, games);
-      if (i !== null && fold(games[i].title) === fold(c)) {
+      const i = titleIndex(games).exact(c);
+      if (i !== null) {
         if (!anchors.includes(i)) anchors.push(i);
       } else unresolved.push(raw);
     }

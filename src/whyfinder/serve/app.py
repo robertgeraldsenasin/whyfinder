@@ -30,6 +30,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from whyfinder import __version__
 from whyfinder.rag import claims as rc
+from whyfinder.rag.answer import Wording, openai_compatible
 from whyfinder.rag.generate import (
     Backend,
     CacheMissError,
@@ -39,11 +40,12 @@ from whyfinder.rag.generate import (
 from whyfinder.rag.generate import explain as generate
 from whyfinder.serve import grounding
 from whyfinder.serve import schemas as s
-from whyfinder.serve.model import MODEL_VERSION, Filters, ServedModel
+from whyfinder.serve.model import Filters, ServedModel
 from whyfinder.serve.query import parse_query
 
 MAX_BODY = 16 * 1024
-LIMITS = {"explain": 30, "default": 120}
+LIMITS = {"explain": 30, "ask": 30, "default": 120}
+DOC_FIELDS: tuple[s.DocField, ...] = ("title", "tags", "genres", "studios", "description")
 PROBLEM = "application/problem+json"
 History = list[tuple[int, float]]
 
@@ -116,7 +118,8 @@ class Guard:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        group = "explain" if scope["path"].rstrip("/") == "/explain" else "default"
+        path = scope["path"].rstrip("/")
+        group = {"/explain": "explain", "/ask": "ask"}.get(path, "default")
         client = scope["client"][0] if scope.get("client") else "unknown"
         if not self.limiter.allow(client, group):
             limit = self.limiter.limits.get(group, self.limiter.limits["default"])
@@ -202,6 +205,10 @@ EXPLAIN_ERRORS: Responses = {
     **ERRORS,
     409: {"description": "The game to explain is one of the liked games"},
 }
+ASK_ERRORS: Responses = {
+    **{k: v for k, v in ERRORS.items() if k != 404},
+    503: {"description": "This server serves the slice, not the catalogue the ask box needs"},
+}
 SMALL_ERRORS: Responses = {k: v for k, v in ERRORS.items() if k in (413, 422, 429)}
 RATE_ERRORS: Responses = {k: v for k, v in ERRORS.items() if k == 429}
 REVIEW_ERRORS: Responses = {
@@ -234,6 +241,17 @@ def problem_openapi(app: FastAPI) -> dict[str, Any]:
     return doc
 
 
+def ask_wording(env: Mapping[str, str]) -> Wording | None:
+    """The ask box's optional rewording model: any OpenAI-compatible endpoint, configured by
+    WHYFINDER_ASK_LLM_URL, _KEY and _MODEL (all three, or none)."""
+    url, key, name = (
+        env.get(f"WHYFINDER_ASK_LLM_{k}", "").strip() for k in ("URL", "KEY", "MODEL")
+    )
+    if not (url and key and name):
+        return None
+    return openai_compatible(url, key, name)
+
+
 def create_app(
     model: ServedModel,
     *,
@@ -263,6 +281,7 @@ def create_app(
             max_age=600,
         )
     sha = git_sha or os.environ.get("WHYFINDER_GIT_SHA", "unknown")
+    wording = ask_wording(os.environ)
     seed = int(model.p.get("seed", 0))
 
     @app.exception_handler(HTTPException)
@@ -346,7 +365,7 @@ def create_app(
             liked_game_ids=[str(model.ids[j]) for j, _ in history],
             unknown_game_ids=unknown,
             unresolved_terms=unresolved,
-            model_version=MODEL_VERSION,
+            model_version=model.version,
         )
 
     @app.post("/explain", response_model=s.ExplainOut, responses=EXPLAIN_ERRORS)
@@ -398,12 +417,65 @@ def create_app(
             checker=s.Checker(
                 passed=not reasons, fallback_used=fallback, reasons=reasons or rejected
             ),
-            model_version=MODEL_VERSION,
+            model_version=model.version,
+        )
+
+    @app.post("/ask", response_model=s.AskOut, responses=ASK_ERRORS)
+    def ask(body: s.AskIn) -> s.AskOut:
+        """Games for a question in your own words (ADR-0023): BM25 and LSA retrieval over the
+        catalogue, fused by RRF with your taste when you name games you love, each pick with one
+        sentence built from what was retrieved (and, with a model configured, reworded under the
+        claim checker)."""
+        if model.games_index is None:
+            raise HTTPException(503, "the ask box needs the served catalogue")
+        q = parse_query(body.question, model.games)
+        ids = [int(g) for g in body.liked_game_ids] + [model.ids[i] for i in q.anchors]
+        history, unknown = model.history(ids)
+        filters = Filters(tuple(q.tags), q.max_price, q.year_min, q.year_max)
+        asked = model.ask(body.question, history, k=body.k, filters=filters, wording=wording)
+        picks = []
+        for rank, a in enumerate(asked):
+            total = sum(abs(c.total) for c in a.parts) or 1.0
+            picks.append(
+                s.AskPick(
+                    game_id=str(model.ids[a.pick]),
+                    title=model.title(a.pick),
+                    rank=rank,
+                    sentence=a.sentence,
+                    written_by="model" if a.written_by == "model" else "template",
+                    matched=[
+                        s.Matched(term=m.term, fields=[f for f in DOC_FIELDS if f in m.fields])
+                        for m in a.hit.matches
+                    ],
+                    reasons=[
+                        s.Reason(
+                            game_id=str(model.ids[c.game]),
+                            title=model.title(c.game),
+                            share=c.total / total,
+                        )
+                        for c in a.parts
+                        if c.total > 0
+                    ],
+                    newer_than_play_data=bool(model.games[a.pick].get("new")),
+                    description=model.description(a.pick),
+                    sparse_rank=a.hit.sparse_rank,
+                    dense_rank=a.hit.dense_rank,
+                )
+            )
+        return s.AskOut(
+            question=body.question,
+            picks=picks,
+            liked_game_ids=[str(model.ids[j]) for j, _ in history],
+            unknown_game_ids=[str(u) for u in unknown],
+            retrieval="bm25+lsa, fused with your taste by RRF"
+            if history
+            else "bm25+lsa, fused with popularity by RRF",
+            model_version=model.version,
         )
 
     @app.get("/search", response_model=s.SearchOut, responses=SMALL_ERRORS)
     def search(q: Annotated[str, Query(min_length=1, max_length=100)]) -> s.SearchOut:
-        """Up to ten catalogue titles: those starting with q, then those containing it."""
+        """Up to ten catalogue titles for what was typed: words in any order, initials, one typo."""
         hits = [
             s.SearchHit(
                 game_id=str(model.ids[i]), title=model.title(i), year=model.games[i].get("year")
@@ -463,7 +535,7 @@ def create_app(
         """What is serving: the commit, the model, the data and the hashes of its files."""
         return s.Version(
             git_sha=sha,
-            model_version=MODEL_VERSION,
+            model_version=model.version,
             data_version=model.data_version,
             artifacts=model.hashes,
         )

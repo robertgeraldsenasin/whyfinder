@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * The wordmark (ADR-0018): WHY in crimson, FINDER in bone, Anton capitals slanted like a poster,
+   * The wordmark (ADR-0018): WHY in crimson, FINDER in bone (ink by day), Anton capitals slanted like a poster,
    * with two hard offset shadows (deep crimson, then violet), as if the print slipped. `ribbon` adds
    * the crimson ribbon beneath it on the title screen.
    */
@@ -30,7 +30,7 @@
     line-height: 0.86;
     letter-spacing: 0.03em;
     text-transform: uppercase;
-    color: var(--bone);
+    color: var(--text);
     white-space: nowrap;
     transform: skewX(-8deg);
     --off: max(1px, calc(var(--size) * 0.045));
@@ -39,7 +39,7 @@
       calc(var(--off) * 2) calc(var(--off) * 2) 0 rgb(123 77 255 / 0.4);
   }
   .why {
-    color: var(--crimson-hot);
+    color: var(--why);
     text-shadow:
       var(--off) var(--off) 0 #3d0412,
       calc(var(--off) * 2) calc(var(--off) * 2) 0 rgb(123 77 255 / 0.4);

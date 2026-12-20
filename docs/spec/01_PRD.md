@@ -25,6 +25,8 @@ Version 1 does one job: **find my next game and tell me honestly why.**
 | US-08 | I see the picks as a star map: my games, the picks, and the lines of reasoning between them. | Should |
 | US-09 | As maintainer, every PR gets a quality report: deltas vs main with confidence intervals. | Must |
 | US-10 | As a reviewer, `make reproduce` rebuilds every README number from raw data. | Must |
+| US-11 | When I come back, my games and my hand are still there, and I can send my sky to someone in one link. | Should |
+| US-12 | I can tell the demo what I think of a pick (save it, hide it, say I've played it) and ask for another hand. | Should |
 
 ## Success metrics (fixed in ADR-0006 from the M1 baselines)
 

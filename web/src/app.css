@@ -144,7 +144,7 @@ select {
   background: var(--surface);
   border: var(--border);
   padding: var(--space-4) var(--space-5);
-  box-shadow: 0 24px 40px -24px rgb(0 0 0 / 0.8);
+  box-shadow: var(--panel-shadow);
 }
 .panel::before {
   content: '';
@@ -214,8 +214,8 @@ select {
     background var(--dur-fast) var(--ease-out);
 }
 .btn:hover:not([disabled])::before {
-  background: color-mix(in srgb, var(--raised) 70%, var(--seam));
-  border-color: var(--ash);
+  background: color-mix(in srgb, var(--raised) 70%, var(--line));
+  border-color: var(--muted);
 }
 .btn:active:not([disabled]) {
   transform: translateY(1px);
@@ -226,11 +226,11 @@ select {
 .btn.primary::before {
   background: var(--crimson);
   border: 0;
-  box-shadow: 4px 4px 0 var(--bone);
+  box-shadow: 4px 4px 0 var(--offset);
 }
 .btn.primary:hover:not([disabled])::before {
   background: var(--crimson);
-  box-shadow: 6px 6px 0 var(--bone);
+  box-shadow: 6px 6px 0 var(--offset);
   transform: skewX(var(--slant)) translate(-2px, -2px);
 }
 .btn[disabled] {
@@ -239,7 +239,7 @@ select {
 }
 .btn.primary[disabled]::before,
 .btn[disabled]::before {
-  background: var(--velvet);
+  background: var(--surface-solid);
   border: 1px dashed var(--line);
   box-shadow: none;
 }
@@ -306,6 +306,14 @@ select {
 
 input[type='range'] {
   accent-color: var(--crimson);
+}
+
+/* Matinee (ADR-0024): the sky is a night window on the paper, with a frame around its band. */
+:root[data-theme='light'] [data-stage] {
+  border-radius: 18px;
+  box-shadow:
+    0 0 0 1px var(--line),
+    var(--panel-shadow);
 }
 
 .scroll {

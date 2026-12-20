@@ -3,5 +3,6 @@
 *.jpg binary
 *.webp binary
 *.woff2 binary
+*.bin binary
 uv.lock linguist-generated=true -diff
 docs/openapi.json linguist-generated=true

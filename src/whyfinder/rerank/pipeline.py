@@ -13,6 +13,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from whyfinder.core.blend import score
+from whyfinder.core.rows import Rows
 from whyfinder.rerank.dpp import DppStep, SparseVector, greedy_map
 
 
@@ -47,7 +48,7 @@ def rank_candidates(
 
 def recommend(
     history: list[tuple[int, float]],
-    M: np.ndarray,
+    M: Rows,
     *,
     vectors: Sequence[SparseVector],
     game_ids: Sequence[int],

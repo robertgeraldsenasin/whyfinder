@@ -25,20 +25,21 @@
   const ready = $derived(app.ready);
 
   const nodes = $derived<Node[]>([
-    { id: 'ucsd', lane: 0, col: 0, title: 'UCSD Steam data', detail: '1.3 GB, never committed', status: 'built', about: 'Version 2 reviews (dated, with hours played) and game metadata from the McAuley Lab. Downloaded by script on GitHub’s runners; the dataset papers are cited in CITATION.cff.', files: ['src/whyfinder/data/sources.py'] },
+    { id: 'data', lane: 0, col: 0, title: 'Steam data', detail: '41M recommendations', status: 'built', about: 'Kaggle’s Game Recommendations on Steam (41 million reviews to 2022, CC0) for who plays what, FronkonGames’ Steam Games Dataset (155,000 games to 2026, MIT) for what each game is, and the UCSD reviews for what players say. Downloaded by script with a Kaggle token on GitHub’s runners, never committed (ADR-0021).', files: ['src/whyfinder/data/sources.py', 'docs/decisions/ADR-0021-kaggle-catalogue.md'] },
     { id: 'fetch', lane: 0, col: 1, title: 'fetch', detail: 'SHA-256 verified', status: 'built', about: 'Downloads with retries and backoff; every byte is checked against data/checksums.txt, so a rebuild can never silently use different data.', files: ['src/whyfinder/data/fetch.py', 'data/checksums.txt'] },
-    { id: 'parse', lane: 0, col: 2, title: 'parse', detail: `${int(s.parse.reviews.lines)} lines`, status: 'built', about: 'Streams the Python-literal files line by line with ast.literal_eval in a bounded process pool; malformed lines are counted (limit 0.1%).', files: ['src/whyfinder/data/parse.py'] },
-    { id: 'clean', lane: 0, col: 3, title: 'clean', detail: `${int(s.clean.users)} users`, status: 'built', about: `Hashes usernames (salted SHA-256), dedupes (user, game) keeping the most hours (${int(s.clean.duplicates_removed)} duplicates), clips hours at the 99.9th percentile. Date coverage ${pct(s.clean.date_coverage, 1)}, hours coverage ${pct(s.clean.hours_coverage, 1)}.`, files: ['src/whyfinder/data/clean.py', 'src/whyfinder/data/contracts.py'] },
+    { id: 'parse', lane: 0, col: 2, title: 'parse', detail: `${int(s.parse.reviews.lines)} lines`, status: 'built', about: 'Streams the recommendations with pyarrow (recommended games only), joins three metadata files with the newer one winning, and decodes the 1 GB catalogue one game at a time. Malformed rows are counted (limit 0.1%).', files: ['src/whyfinder/data/kaggle.py', 'src/whyfinder/data/parse.py'] },
+    { id: 'clean', lane: 0, col: 3, title: 'clean', detail: `${int(s.clean.users)} users`, status: 'built', about: `Hashes user IDs (salted SHA-256, each distinct one once), dedupes (user, game) keeping the most hours (${int(s.clean.duplicates_removed)} duplicates), clips hours at the 99.9th percentile. Date coverage ${pct(s.clean.date_coverage, 1)}, hours coverage ${pct(s.clean.hours_coverage, 1)}.`, files: ['src/whyfinder/data/clean.py', 'src/whyfinder/data/contracts.py'] },
     { id: 'kcore', lane: 0, col: 4, title: `${s.kcore.k}-core`, detail: `${int(s.kcore.rows_out)} pairs`, status: 'built', about: `Repeatedly drops users and games with fewer than ${s.kcore.k} interactions (${s.kcore.passes} passes). Property-tested against a one-at-a-time reference on random graphs.`, files: ['src/whyfinder/data/kcore.py'] },
     { id: 'split', lane: 0, col: 5, title: 'time split', detail: `T1 ${s.split.t1}`, status: 'built', about: `Global time cut-offs: train ${int(s.split.rows.train)}, validation ${int(s.split.rows.valid)}, test ${int(s.split.rows.test)} (sealed until release), cold-start ${int(s.split.rows.cold)}. No test row predates T2.`, files: ['src/whyfinder/data/split.py', 'data/split.json'] },
     { id: 'slice', lane: 0, col: 6, title: 'demo slice', detail: 'top games and G', status: 'built', about: 'The most-played games with their co-play Gram matrix G (train only, recent play weighted most: ADR-0020), tags, developers, publishers and a deterministic star-map layout. Aggregates only: no user rows, no review text.', files: ['src/whyfinder/export/demo.py'] },
 
+    { id: 'catalogue', lane: 1, col: 0, title: 'served catalogue', detail: app.catalogue ? `${int(app.catalogue.n)} games` : 'not loaded', status: app.catalogue ? 'live' : 'built', about: app.catalogue ? `Built offline: EASE^R on the ${int(app.catalogue.build.played)} most-played games, the graph and PageRank over all ${int(app.catalogue.n)} (${int(app.catalogue.build.new)} of them newer than the play data, reached through tags and studios), each game’s row of M cut to its ${app.catalogue.rowK} largest entries and split into ${app.catalogue.shards.count} files. Your browser fetches only the rows of your games (ADR-0022).` : 'The model built offline over the whole catalogue (ADR-0022); this page is running on the slice instead.', files: ['src/whyfinder/export/catalogue.py', 'web/src/engine/catalogue.ts', 'docs/decisions/ADR-0022-served-catalogue.md'] },
     { id: 'py', lane: 1, col: 2, title: 'Python core', detail: '5 algorithms + oracles', status: 'built', about: 'The source of truth. Every algorithm is hand-written and checked against an oracle: numpy’s inverse for EASE^R, power iteration for PageRank, brute-force determinants for DPP.', files: ['src/whyfinder/core/ease.py', 'src/whyfinder/graph/ppr.py', 'src/whyfinder/rerank/dpp.py', 'src/whyfinder/explain/counterfactual.py'] },
     { id: 'goldens', lane: 1, col: 4, title: 'goldens', detail: 'TS = Python ± 1e-9', status: 'built', about: '`whyfinder export model` runs the Python core on the slice and records B and Π rows, scores, picks, variety flags, attributions and counterfactual sets. Vitest fails CI if the browser engine drifts.', files: ['src/whyfinder/export/model.py', 'web/src/engine/engine.test.ts'] },
     { id: 'gate', lane: 1, col: 6, title: 'quality gate', detail: 'bootstrap CI', status: 'built', about: 'Every pull request is scored against main on a validation subsample: paired bootstrap non-inferiority on accuracy, variety and the explanation checks, Holm-corrected, posted as a comment. A deliberately worse model was submitted to prove it fails.', files: ['.github/workflows/quality-gate.yml', 'src/whyfinder/eval/gate.py', 'docs/evidence/gate-proof.md'] },
 
     { id: 'worker', lane: 2, col: 0, title: 'Web Worker', detail: ready ? `ready in ${ms(ready.timings.gram + ready.timings.ease + ready.timings.graph)}` : 'starting', status: 'live', about: 'The engine runs off the main thread, so animations never wait for maths.', files: ['web/src/engine/worker.ts'] },
-    { id: 'ease', lane: 2, col: 1, title: 'EASE^R', detail: ready ? `solve ${ms(ready.timings.ease)}` : '…', status: 'live', about: 'Closed-form item-item model: one Cholesky factorisation of G + λI on your device.', files: ['web/src/engine/ease.ts'] },
+    { id: 'ease', lane: 2, col: 1, title: 'EASE^R', detail: ready ? `solve ${ms(ready.timings.ease)}` : '…', status: 'live', about: 'Closed-form item-item model: one Cholesky factorisation of G + λI on your device, on the 1,000 most-played games. Under the hood replays it; with the served catalogue, the picks come from its rows instead.', files: ['web/src/engine/ease.ts'] },
     { id: 'push', lane: 2, col: 2, title: 'graph + push', detail: ready ? `${int(ready.nodes)} nodes` : '…', status: 'live', about: 'Personalized PageRank from each of your games by forward push, over games, tags, developers and publishers.', files: ['web/src/engine/graph.ts', 'web/src/engine/ppr.ts'] },
     { id: 'blend', lane: 2, col: 3, title: 'blend + score', detail: timings ? ms(timings.score + timings.pi) : 'waiting for games', status: 'live', about: 'M = β·B/c_B + (1−β)·Π/c_Π; your score is a sum over your games, which is what makes every reason exact.', files: ['web/src/engine/blend.ts'] },
     { id: 'dpp', lane: 2, col: 4, title: 'DPP re-rank', detail: '100 to 10', status: 'live', about: 'Greedy MAP on a determinantal point process keeps the top 10 relevant and varied; picks it adds for variety are flagged.', files: ['web/src/engine/dpp.ts', 'web/src/engine/pipeline.ts'] },
@@ -48,7 +49,8 @@
     { id: 'ials', lane: 3, col: 0, title: 'iALS rival', detail: 'matched on NDCG@10', status: 'built', about: 'A latent-factor model the glass-box blend has to match, so explainability is not bought with accuracy. Tuned on validation; on the sealed test set the blend beats it. Its counterfactuals use Sherman–Morrison downdates.', files: ['src/whyfinder/core/ials.py', 'src/whyfinder/explain/ials.py', 'results/README.md'] },
     { id: 'rag', lane: 3, col: 2, title: 'review retrieval', detail: 'BM25 + LSA + HNSW', status: 'built', about: 'Hand-written BM25 and LSA vectors on a hand-written HNSW index, fused by reciprocal rank, over 6,000 review quotes. It finds what a pick’s players say about what it shares with your games.', files: ['src/whyfinder/rag/reviews.py', 'src/whyfinder/rag/hnsw.py', 'docs/evidence/hnsw-bench.md'] },
     { id: 'llm', lane: 3, col: 3, title: 'checked words', detail: 'checker, opt-in LLM', status: 'built', about: 'Sentences may only state numbered facts: exact shares, the counterfactual, verbatim quotes. A local model can write them with each sentence pinned to its fact while it decodes; a deterministic checker decides what is served, and this tab runs the same checker in the Words step.', files: ['src/whyfinder/rag/claims.py', 'src/whyfinder/rag/generate.py', 'web/src/lib/words.ts', 'docs/decisions/ADR-0009-llm-runtime.md'] },
-    { id: 'api', lane: 3, col: 4, title: 'FastAPI', detail: '/recommend, /explain', status: 'built', about: 'The model on the demo slice behind a small API: an OpenAPI contract tested with Schemathesis, problem+json errors and rate limits, shipped as an image on GHCR. Open this page with ?api= pointing at it and the Words step asks it too.', files: ['src/whyfinder/serve/app.py', 'docs/spec/12_API.md', 'docker/Dockerfile.api'] },
+    { id: 'ask', lane: 3, col: 1, title: 'ask box', detail: 'retrieve, fuse, ground', status: 'live', about: 'Retrieval-augmented, in your browser: your words retrieve games by BM25 and by meaning in an LSA space shipped with the catalogue, over titles, tags, studios and descriptions; the ranking is fused with your taste (or, with an empty sky, popularity) by reciprocal rank fusion, and each answer is one sentence built only from what was retrieved and the exact shares of its score (ADR-0023).', files: ['src/whyfinder/rag/games.py', 'src/whyfinder/rag/answer.py', 'web/src/engine/ask.ts'] },
+    { id: 'api', lane: 3, col: 4, title: 'FastAPI', detail: '/ask, /recommend, /explain', status: 'built', about: 'The served catalogue behind a small API: an OpenAPI contract tested with Schemathesis, problem+json errors and rate limits, shipped as an image. It retrieves in the same LSA space as your browser, and a model may reword the ask box’s answers under the checker; the demo needs no host for it (ADR-0008).', files: ['src/whyfinder/serve/app.py', 'docs/spec/12_API.md', 'docker/Dockerfile.api'] },
     { id: 'release', lane: 3, col: 6, title: 'sealed release', detail: 'test set read once', status: 'built', about: 'release.yml is the only code that reads the test split. It scores every model once per release, attaches the reports and writes results/, which the README tables and the model card are generated from.', files: ['.github/workflows/release.yml', 'results/README.md', 'docs/model-card.md'] },
   ]);
 
@@ -61,11 +63,11 @@
   const pos = (n: Node) => ({ x: 24 + n.col * ((W - 48 - NODE_W) / (COLS - 1)), y: 44 + n.lane * LANE_H });
 
   const edges: [string, string][] = [
-    ['ucsd', 'fetch'], ['fetch', 'parse'], ['parse', 'clean'], ['clean', 'kcore'], ['kcore', 'split'], ['split', 'slice'],
+    ['data', 'fetch'], ['fetch', 'parse'], ['parse', 'clean'], ['clean', 'kcore'], ['kcore', 'split'], ['split', 'slice'],
     ['slice', 'py'], ['py', 'goldens'], ['goldens', 'gate'],
     ['worker', 'ease'], ['ease', 'push'], ['push', 'blend'], ['blend', 'dpp'], ['dpp', 'explain'], ['explain', 'ui'],
-    ['slice', 'worker'], ['goldens', 'dpp'],
-    ['rag', 'llm'], ['llm', 'api'],
+    ['slice', 'worker'], ['goldens', 'dpp'], ['split', 'catalogue'], ['catalogue', 'worker'],
+    ['ask', 'rag'], ['rag', 'llm'], ['llm', 'api'],
   ];
   const byId = $derived(new Map(nodes.map((n) => [n.id, n])));
 
@@ -90,7 +92,7 @@
         app.history = ['Portal 2', 'Half-Life 2', 'Undertale'].map((t) => ({ index: g.findIndex((x) => x.title === t), hours: 20 })).filter((h) => h.index >= 0);
       }
       if (kind === 'request') await app.find();
-      const path = kind === 'request' ? ['worker', 'ease', 'push', 'blend', 'dpp', 'explain', 'ui'] : ['ucsd', 'fetch', 'parse', 'clean', 'kcore', 'split', 'slice', 'py', 'goldens'];
+      const path = kind === 'request' ? ['worker', 'ease', 'push', 'blend', 'dpp', 'explain', 'ui'] : ['data', 'fetch', 'parse', 'clean', 'kcore', 'split', 'catalogue', 'slice', 'py', 'goldens'];
       for (const id of path) {
         active = id;
         if (!pinned) chosen = id;
@@ -114,7 +116,7 @@
     <div class="head">
       <div>
         <p class="micro">System architecture</p>
-        <h2 id="arch-title">From 7.8 million reviews to a reason you can check</h2>
+        <h2 id="arch-title">From 41 million recommendations to a reason you can check</h2>
       </div>
       <div class="actions">
         <button class="btn primary" disabled={!!replaying || !app.ready} onclick={() => replay('request')}>Replay a request</button>

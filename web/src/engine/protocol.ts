@@ -1,14 +1,41 @@
 /** Messages between the page and the engine worker. */
+import type { Match } from './ask';
+import type { CatalogueFile } from './catalogue';
 import type { BuildTimings, Explained } from './engine';
 import type { NodeKind } from './graph';
 import type { ModelFile, Slice } from './types';
 
+/** The served catalogue (ADR-0022): its manifest, and where its rows and graph.bin live. */
+export interface CatalogueRef {
+  file: CatalogueFile;
+  base: string;
+}
+
 export type Request =
-  | { id: number; type: 'init'; slice: Slice; model: ModelFile }
+  | { id: number; type: 'init'; slice: Slice; model: ModelFile; catalogue?: CatalogueRef | null }
   | { id: number; type: 'explain'; history: [number, number][]; beta?: number; theta?: number; allowed?: boolean[] | null }
   | { id: number; type: 'trace'; seeds: number[] }
   | { id: number; type: 'neighbours'; rows: number[] }
-  | { id: number; type: 'verify' };
+  | { id: number; type: 'verify' }
+  | { id: number; type: 'ask'; question: string; history: [number, number][]; allowed?: boolean[] | null; k?: number };
+
+/** One answer of the ask box (ADR-0023). Reasons are [your game, its share of the pick's score]. */
+export interface AskPick {
+  game: number;
+  sentence: string;
+  matches: Match[];
+  reasons: [number, number][];
+  isNew: boolean;
+  writtenBy: 'template' | 'model';
+}
+
+export interface AskResult {
+  question: string;
+  picks: AskPick[];
+  /** How the picks were found: words alone, or words fused with your taste; where it ran. */
+  retrieval: string;
+  where: 'browser' | 'api';
+}
 
 export interface Hub {
   node: number;
@@ -20,7 +47,10 @@ export interface Hub {
 }
 
 export interface ReadyInfo {
-  timings: BuildTimings;
+  /** Building the slice's model live (the hood's replay); with a catalogue, loading it too. */
+  timings: BuildTimings & { catalogue?: number };
+  /** Games the recommendations come from: the catalogue's, or the slice's without one. */
+  served: { games: number; played: number; new: number; catalogue: boolean };
   nodes: number;
   edges: number;
   gramOrder: number[];
@@ -55,6 +85,7 @@ export type Response =
       type: 'verified';
       result: { cB: number; cPi: number; seconds: number; cBModel: number; cPiModel: number };
     }
+  | { id: number; type: 'asked'; result: AskResult }
   | { id: number; type: 'error'; message: string };
 
 /** Order points along a Hilbert curve so neighbours on the map sit together in the heat map. */

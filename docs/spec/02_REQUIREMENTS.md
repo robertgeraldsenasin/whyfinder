@@ -29,7 +29,12 @@ Issues and PRs cite these IDs (`FR-07`), so every change traces back to a story.
 | FR-20 | Quality-gate PR comment; merge blocked on significant regression | Must | See 07_EVALUATION.md | US-09 | M1 |
 | FR-21 | REST API: `/recommend`, `/explain`, `/search`, `/healthz`, `/version` | Must | OpenAPI committed; Schemathesis contract tests pass | US-01 | M4 |
 | FR-22 | Star-atlas web demo (TypeScript) on GitHub Pages with a live in-browser engine (ADR-0015) | Should | Works from exported artifacts with no server; the TypeScript engine reproduces the Python goldens (1e-9, identical picks); axe 0 violations, light and dark | US-08 | M0–M4 |
-| FR-23 | Filters: tag, price, release year | Should | Filtered picks never violate a filter; empty results explained | US-07 | M3 |
+| FR-23 | Filters: tag, price, release year, typed or set in a panel with a live count (#122) | Should | Filtered picks never violate a filter; empty results explained; the panel and the typed chips set the same filters | US-07 | M3 |
+| FR-24 | Ask box: games for a question in your own words, retrieved over the catalogue's game documents (BM25 and LSA, RRF), fused with your taste, one grounded sentence each (ADR-0023) | Should | Every pick matches a word of the question or is at least 0.2 from it in the shipped LSA space, and its sentence says which; a reworded sentence that fails the checker is replaced by the template; the browser twin reproduces the Python tokens, BM25 scores, question vectors, fused ranking and sentences | US-06 | M5 |
+| FR-25 | Served catalogue: the model built offline over the catalogue and fetched by rows (ADR-0022) | Should | The browser engine on the exported rows reproduces the Python picks, attributions and counterfactuals exactly; sum(contributions) == score | US-08 | M5 |
+| FR-26 | Memory and sharing: your sky, hours, filters, hidden and saved games kept in this browser by Steam ID; a link (`?sky=`) carries a sky and its filters (ADR-0025) | Should | A reload deals the same hand at once; a link opens its sky with games missing from the catalogue reported and the visitor's own sky one tap away; malformed memory or links are ignored, never thrown | US-11 | M5 |
+| FR-27 | Feedback on picks: save for later, not for me (hidden from every later hand), I've played it (joins your sky), another hand of ten new picks; each undoable (ADR-0025) | Should | A hidden game never reaches a hand until shown again; another hand shares no pick with the one before; undo restores the state before the action | US-12 | M5 |
+| FR-28 | Forgiving title search: case, accents, ™, punctuation and roman numerals ignored; words in any order; initials; one typo (ADR-0025) | Should | "dark souls 3", "gta v", "rdr2", "baldurs gate 3", "civ 6" and "stardwe valley" each find their game first; the API's `/search` gives the same games as the site on the shared goldens (ADR-0026) | US-01 | M5 |
 
 ## Non-functional requirements
 
@@ -45,3 +50,4 @@ Issues and PRs cite these IDs (`FR-07`), so every change traces back to a story.
 | NFR-08 | Security | No secrets in the repo; Pydantic validation on every input; API rate limit |
 | NFR-09 | Accessibility | Demo keyboard-usable; axe 0 violations; reduced motion respected |
 | NFR-10 | Documentation | Every decision as an ADR; README numbers generated from `results/` |
+| NFR-11 | Resilience | A model file that fails in passing (no answer, 408, 429, 5xx) is fetched twice more; after loading, a failure is a note with a way to try again and the page stays; a worker that dies fails every waiting call; the demo's dense-row cache is capped (ADR-0026) |

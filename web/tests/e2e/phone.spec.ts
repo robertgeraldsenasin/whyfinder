@@ -15,6 +15,10 @@ async function dealt(page: Page): Promise<void> {
   const skip = page.getByRole('button', { name: 'Skip' });
   if (await skip.isVisible()) await skip.click();
   await expect(picks(page)).toHaveCount(10, { timeout: 15_000 });
+  // A phone turns the Ace's card over in its sheet once the show is over: close it.
+  await expect(page.locator('#pick-detail')).toBeVisible({ timeout: 8_000 });
+  const close = page.getByRole('button', { name: 'Close the pick' });
+  if (await close.count()) await close.click();
 }
 
 const picks = (page: Page) => page.getByRole('region', { name: 'Your picks' }).getByRole('button');
@@ -36,6 +40,9 @@ async function missedTaps(page: Page): Promise<string[]> {
       if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
       // A pick's marker outside the sky's band sits behind the panels with its star: covered, rightly.
       if (el.classList.contains('marker') && band && (y < band.top || y > band.bottom)) continue;
+      // The tabs stay at the top as the page scrolls: what passes under them is covered, rightly.
+      const bar = document.querySelector('[role="tablist"]')?.getBoundingClientRect();
+      if (bar && !el.closest('[role="tablist"]') && y >= bar.top && y <= bar.bottom) continue;
       const hit = document.elementFromPoint(x, y);
       // Two picked stars closer than a marker overlap on a dense map; either tap is a pick.
       if (el.classList.contains('marker') && hit?.classList.contains('marker')) continue;
@@ -119,5 +126,30 @@ test.describe('held sideways', () => {
       expect(await missedTaps(page)).toEqual([]);
     }
     expect(await sideways(page)).toBeLessThanOrEqual(0);
+  });
+
+  test("a pick's sheet comes from the side and the band narrows beside it", async ({ page }) => {
+    await dealt(page);
+    await picks(page).nth(1).click();
+    const sheet = page.getByRole('dialog').filter({ has: page.locator('#pick-detail') });
+    await expect(sheet).toBeVisible();
+    await page.waitForTimeout(500);
+    const band = (await page.locator('.stage[data-stage]').boundingBox())!;
+    const box = (await sheet.boundingBox())!;
+    expect(band.x + band.width).toBeLessThanOrEqual(box.x + 2);
+    // The chosen pick is framed in what is left of the band.
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const b = document.querySelector('[data-stage]')!.getBoundingClientRect();
+          const m = document.querySelector('button.marker[aria-pressed="true"]')!.getBoundingClientRect();
+          const x = m.left + m.width / 2;
+          return x > b.left && x < b.right;
+        }),
+      )
+      .toBe(true);
+    await page.getByRole('button', { name: 'Close the pick' }).click();
+    await expect(sheet).toBeHidden();
+    await expect.poll(async () => (await page.locator('.stage[data-stage]').boundingBox())!.width).toBeGreaterThan(band.width + 100);
   });
 });

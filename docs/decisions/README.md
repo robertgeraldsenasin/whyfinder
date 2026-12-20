@@ -23,6 +23,12 @@ Architecture decision records in the Hasik format (context, options, decision, c
 | [0017](ADR-0017-starfall.md) | Starfall: a celestial redesign with impact, evidence and sound | Accepted (palette, type and frames superseded by 0018) |
 | [0018](ADR-0018-unmasked.md) | Unmasked: a theatrical redesign, with the picks dealt as cards | Accepted |
 | [0019](ADR-0019-api-on-the-demo-slice.md) | The API serves the demo-slice model and ships as an image | Accepted |
-| [0020](ADR-0020-recency-weighted-cooccurrence.md) | Recency-weighted co-occurrence for EASE^R and the co-play edges | Accepted (served once #98 lands) |
+| [0020](ADR-0020-recency-weighted-cooccurrence.md) | Recency-weighted co-occurrence for EASE^R and the co-play edges | Accepted |
+| [0021](ADR-0021-kaggle-catalogue.md) | The Kaggle catalogue: 41M recommendations to 2022, metadata to 2026 | Accepted |
+| [0022](ADR-0022-served-catalogue.md) | The served catalogue: a model built offline, rows fetched on demand | Accepted |
+| [0023](ADR-0023-ask-box.md) | The ask box: retrieval over the catalogue, fused with taste, grounded answers | Accepted |
+| [0024](ADR-0024-sky-and-hand.md) | Sky and hand, organised: art cards, a band of sky, a sheet, and a light theme | Accepted |
+| [0025](ADR-0025-quality-of-life.md) | Quality of life: memory, sharing, forgiving search, feedback on picks | Accepted |
+| [0026](ADR-0026-failing-well.md) | Failing well: retries, notes instead of a blank page, one search for site and API | Accepted |
 
 New ADR: copy [ADR-template.md](ADR-template.md), take the next number, open a PR labelled `type:docs`.

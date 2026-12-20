@@ -7,4 +7,5 @@
 !src/
 !web/public/data/demo-slice.json
 !web/public/data/reviews.json
+!web/public/data/catalogue/
 **/__pycache__

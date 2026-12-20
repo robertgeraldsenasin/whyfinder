@@ -29,7 +29,7 @@ test('title, starfall frames, the pick, settings', async ({ page }) => {
     elapsed = at;
     await shot(page, `02-fall-${k}`);
   }
-  await expect(page.getByRole('heading', { name: 'Because you love' })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole('region', { name: 'Your picks' }).getByRole('button')).toHaveCount(10, { timeout: 15_000 });
   await page.waitForTimeout(1600);
   await shot(page, '03-picks');
   await page.getByRole('region', { name: 'Your picks' }).getByRole('button').nth(3).click();
@@ -51,7 +51,7 @@ test('under the hood and architecture', async ({ page }) => {
   await page.waitForTimeout(1200);
   await shot(page, '07-hood-push');
   await page.getByRole('link', { name: 'Architecture' }).click();
-  await expect(page.getByRole('heading', { name: /7.8 million reviews/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /41 million recommendations/ })).toBeVisible();
   await page.waitForTimeout(600);
   await shot(page, '08-architecture');
 });

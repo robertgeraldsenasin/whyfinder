@@ -43,9 +43,99 @@ export function dppFeatures(games: SliceGame[]): string[][] {
   return games.map((g) => [...g.tags, ...g.genres.map((x) => `genre:${x}`)]);
 }
 
-const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+export const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-export class Engine {
+export interface RunOptions {
+  beta?: number;
+  theta?: number;
+  allowed?: boolean[] | null;
+}
+
+/**
+ * What scoring, re-ranking and explaining need from a model, whichever way its rows are made: built
+ * live from the slice (Engine) or fetched from the served catalogue (CatalogueEngine, ADR-0022).
+ */
+export interface ModelRows {
+  readonly n: number;
+  readonly games: SliceGame[];
+  readonly gameIds: number[];
+  readonly params: Params;
+  readonly cB: number;
+  readonly cPi: number;
+  readonly graph: Graph;
+  readonly vectors: SparseVector[];
+  bRow(j: number): ArrayLike<number>;
+  piRow(j: number): ArrayLike<number>;
+  mRow(j: number, beta?: number): Float64Array;
+}
+
+export function runWith(m: ModelRows, history: HistoryEntry[], opts: RunOptions = {}): Recommendation {
+  const beta = opts.beta ?? m.params.beta;
+  return recommend(history, (j) => m.mRow(j, beta), m.n, {
+    vectors: m.vectors,
+    gameIds: m.gameIds,
+    k: m.params.k,
+    nCandidates: m.params.candidates,
+    theta: opts.theta ?? m.params.theta,
+    allowed: opts.allowed ?? null,
+  });
+}
+
+/** The full answer: picks, exact attributions, a counterfactual and paths for every pick. */
+export function explainWith(m: ModelRows, history: HistoryEntry[], opts: RunOptions = {}, piSeconds = 0): Explained {
+  const beta = opts.beta ?? m.params.beta;
+  const t1 = now();
+  const rec = runWith(m, history, opts);
+  const t2 = now();
+  const pipeline = (h: HistoryEntry[]) => runWith(m, h, opts).picks;
+  const explanations = rec.picks.map((pick, rank) => {
+    const parts = attributions(
+      history,
+      pick,
+      (j) => m.mRow(j, beta),
+      (j) => m.bRow(j),
+      (j) => m.piRow(j),
+      beta,
+      m.cB,
+      m.cPi,
+      m.gameIds,
+    );
+    return {
+      pick,
+      rank,
+      score: rec.scores[pick],
+      variety: rec.variety[rank],
+      attributions: parts,
+      counterfactual: greedyCounterfactual(pipeline, history, pick, parts.map((c) => c.game)),
+      paths: relatedBy(m.graph, parts[0].game, pick),
+    };
+  });
+  const t3 = now();
+  const scoreParts = rec.candidates.slice(0, 20).map((i) => {
+    let ease = 0;
+    let ppr = 0;
+    for (const [j, x] of history) {
+      ease += x * (beta * (m.bRow(j)[i] / m.cB));
+      ppr += x * ((1 - beta) * (m.piRow(j)[i] / m.cPi));
+    }
+    return [i, ease, ppr] as [number, number, number];
+  });
+  return {
+    history,
+    scores: Array.from(rec.scores),
+    parts: scoreParts,
+    candidates: rec.candidates,
+    relevanceTop: rec.relevanceTop,
+    picks: rec.picks,
+    variety: rec.variety,
+    steps: rec.steps,
+    topScores: rec.candidates.map((i) => [i, rec.scores[i]]),
+    explanations,
+    timings: { pi: piSeconds, score: t2 - t1, dpp: 0, explain: t3 - t2 },
+  };
+}
+
+export class Engine implements ModelRows {
   readonly n: number;
   readonly games: SliceGame[];
   readonly gameIds: number[];
@@ -112,72 +202,15 @@ export class Engine {
     return confidence(hours, this.params.confidence.alpha, this.params.confidence.eps);
   }
 
-  run(history: HistoryEntry[], opts: { beta?: number; theta?: number; allowed?: boolean[] | null } = {}): Recommendation {
-    const beta = opts.beta ?? this.params.beta;
-    return recommend(history, (j) => this.mRow(j, beta), this.n, {
-      vectors: this.vectors,
-      gameIds: this.gameIds,
-      k: this.params.k,
-      nCandidates: this.params.candidates,
-      theta: opts.theta ?? this.params.theta,
-      allowed: opts.allowed ?? null,
-    });
+  run(history: HistoryEntry[], opts: RunOptions = {}): Recommendation {
+    return runWith(this, history, opts);
   }
 
   /** The full answer: picks, exact attributions, a counterfactual and paths for every pick. */
-  explain(history: HistoryEntry[], opts: { beta?: number; theta?: number; allowed?: boolean[] | null } = {}): Explained {
-    const beta = opts.beta ?? this.params.beta;
+  explain(history: HistoryEntry[], opts: RunOptions = {}): Explained {
     const t0 = now();
     for (const [j] of history) this.piRow(j);
-    const t1 = now();
-    const rec = this.run(history, opts);
-    const t2 = now();
-    const pipeline = (h: HistoryEntry[]) => this.run(h, opts).picks;
-    const explanations = rec.picks.map((pick, rank) => {
-      const parts = attributions(
-        history,
-        pick,
-        (j) => this.mRow(j, beta),
-        (j) => this.bRow(j),
-        (j) => this.piRow(j),
-        beta,
-        this.cB,
-        this.cPi,
-        this.gameIds,
-      );
-      return {
-        pick,
-        rank,
-        score: rec.scores[pick],
-        variety: rec.variety[rank],
-        attributions: parts,
-        counterfactual: greedyCounterfactual(pipeline, history, pick, parts.map((c) => c.game)),
-        paths: relatedBy(this.graph, parts[0].game, pick),
-      };
-    });
-    const t3 = now();
-    const scoreParts = rec.candidates.slice(0, 20).map((i) => {
-      let ease = 0;
-      let ppr = 0;
-      for (const [j, x] of history) {
-        ease += x * (beta * (this.bRow(j)[i] / this.cB));
-        ppr += x * ((1 - beta) * (this.piRow(j)[i] / this.cPi));
-      }
-      return [i, ease, ppr] as [number, number, number];
-    });
-    return {
-      history,
-      scores: Array.from(rec.scores),
-      parts: scoreParts,
-      candidates: rec.candidates,
-      relevanceTop: rec.relevanceTop,
-      picks: rec.picks,
-      variety: rec.variety,
-      steps: rec.steps,
-      topScores: rec.candidates.map((i) => [i, rec.scores[i]]),
-      explanations,
-      timings: { pi: t1 - t0, score: t2 - t1, dpp: 0, explain: t3 - t2 },
-    };
+    return explainWith(this, history, opts, now() - t0);
   }
 
   /** Recompute c_B and, from every Π row, c_Π: the live check against the offline build. */

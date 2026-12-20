@@ -7,6 +7,15 @@
     <meta name="theme-color" content="#0b0710" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <title>Whyfinder: find your next game, know why</title>
+    <script>
+      // The theme before the first paint (ADR-0024): the saved choice, or the device's.
+      try {
+        var t = (JSON.parse(localStorage.getItem('whyfinder.settings.v1') || 'null') || {}).theme;
+        if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        document.documentElement.dataset.theme = t;
+        if (t === 'light') document.querySelector('meta[name="theme-color"]').setAttribute('content', '#f3ebe2');
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="app"></div>

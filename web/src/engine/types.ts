@@ -12,6 +12,13 @@ export interface SliceGame {
   plays: number;
   x: number;
   y: number;
+  /** Served catalogue only (ADR-0022): Steam's review count and share positive, and whether the
+   * game is newer than the play data (reached through the graph only). */
+  reviews?: number;
+  positive?: number | null;
+  isNew?: boolean;
+  /** The header image's address without its scheme, when not Steam's usual one (ADR-0024). */
+  art?: string | null;
 }
 
 /** `whyfinder export demo`: aggregates only (ADR-0015). */
