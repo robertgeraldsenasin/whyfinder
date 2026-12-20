@@ -5,9 +5,14 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Fixed
+## [2.0.0] - 2026-12-20
 
-- A pinned Kaggle version that is no longer served (FronkonGames' v65 answered 404 on 2026-12-20) now fails the fetch with the current version and the versions Kaggle lists, instead of a bare 404 (ADR-0021, #130).
+A new catalogue and a new site. The models learn from Kaggle's 35.3 million Steam recommendations
+to the end of 2022 instead of the 2018 UCSD reviews, and the site serves 13,146 games, releases up to
+2026, from a model built offline that equals the Python build exactly. Ask in your own words, keep
+your sky between visits and share it, react to each pick, and the site fails gently when the network
+does. The data changed, so every number moved: the sealed test results for this release replace
+v1.1.0's.
 
 ### Added
 
@@ -25,7 +30,7 @@ and [Semantic Versioning](https://semver.org/).
 - A redesign that puts the picks first (ADR-0024, #118, FR-22): one box adds a game or asks in your own words; the hand is ten art cards, each with its Steam art, rank and suit, closeness tier and the reason that carried it most ("Because you love Rust and Arma 3"); on phones and tablets, tabs for Your hand, Star map and Your sky sit under a short band of sky, and a pick opens in a sheet that stops below the band so its reason lines stay in view (from the side when the phone is held sideways), with previous and next, and closed by Esc, Back or a drag down. Starter hands, your sky, the ask box's answers and the inspect card show the games' art too; the catalogue now records where a newer game's header image is.
 - The deal has the stage again (ADR-0024, #120): from Find until the Ace's confetti has fallen, the sky takes the screen on a phone and, by day, the night window opens to the whole page; Skip sits on the sky. Then the hand is dealt in card by card and, on a phone, the Ace's card turns over in its sheet.
 - A light theme, Matinee (ADR-0024): System follows the device, with Light and Dark in Settings, set before the first paint. By day the sky is a night window on paper. axe finds no WCAG 2.1 AA violation on any view in either theme, the open sheet included.
-- The served catalogue (ADR-0022, #112, FR-25): 13,138 games instead of 1,000. The model is built offline on every data run (EASE^R on the 12,000 most-played games, the graph and Π over all of them) and shipped as rows in shards. The site fetches only the rows of the games in your sky, so it no longer builds EASE^R to recommend, and scores, picks, attributions and counterfactuals equal the Python build's exactly, checked by a golden test. 1,138 games newer than the play data, with at least 2,000 Steam reviews each, reach you through their tags and studios and are marked as new. The sky draws stars by level of detail. Under the hood still replays the live build on the 1,000 most-played games. On validation the served model scores 0.0699 NDCG@10 against trending popularity's 0.0269 and popularity's 0.0200 (`results/validation/served-catalogue-2026-12-18.json`).
+- The served catalogue (ADR-0022, #112, FR-25): 13,146 games instead of 1,000 (13,138 when it shipped on v65 of the metadata). The model is built offline on every data run (EASE^R on the 12,000 most-played games, the graph and Π over all of them) and shipped as rows in shards. The site fetches only the rows of the games in your sky, so it no longer builds EASE^R to recommend, and scores, picks, attributions and counterfactuals equal the Python build's exactly, checked by a golden test. 1,146 games newer than the play data (1,138 on v65), with at least 2,000 Steam reviews each, reach you through their tags and studios and are marked as new. The sky draws stars by level of detail. Under the hood still replays the live build on the 1,000 most-played games. On validation the served model scores 0.0699 NDCG@10 against trending popularity's 0.0269 and popularity's 0.0200 (`results/validation/served-catalogue-2026-12-18.json`).
 - The ask box (ADR-0023, #114, FR-24): ask in your own words ("cozy farming with friends, under $20"). Games are retrieved over their titles, tags, studios and descriptions (BM25, plus LSA on the API), fused with your taste by reciprocal rank fusion when your sky has games, and each answer is one sentence built only from what was retrieved: the words it matched and the exact share of its score from each of your games. `POST /ask` on the API may have an OpenAI-compatible model reword the sentences, under a checker that falls back to the template; the browser answers on its own when no API is reachable.
 - The ask box retrieves by meaning in the browser too (ADR-0023, #115): the export ships its LSA space with the catalogue (`ask.json`, `ask.bin`: int8 term directions with a scale each, int8 game vectors, 2.7 MB fetched on the first question), and the browser fuses BM25 and LSA by RRF exactly as the API does, checked against the Python twin on a shared fixture. The API reads the same space instead of fitting its own.
 - A question asked with an empty sky is fused with popularity (plays in the training window), so "open world racing" starts with Forza Horizon 5 rather than whichever small game repeats those words most (ADR-0023).
@@ -43,6 +48,7 @@ and [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A pinned Kaggle version that is no longer served (FronkonGames' v65 answered 404 on 2026-12-20) now fails the fetch with the current version and the versions Kaggle lists, instead of a bare 404; the metadata is pinned to v66, the only version Kaggle lists, and the served catalogue was rebuilt from it (ADR-0021, #130).
 - Failing well (ADR-0026, #124, NFR-11):
   - A question, a hand or the check that fails after loading shows a note with "Try again" instead of replacing the page with "The sky did not load".
   - A worker that fails to load or dies fails every waiting call with "Reload the page", instead of leaving the page on "Setting the stage".
@@ -58,6 +64,14 @@ and [Semantic Versioning](https://semver.org/).
 - `llm.yml` kept a 7-8B generator and two judges in memory at once, past the runner's 16 GB, and the job was killed; Ollama now keeps one model loaded, fill mode keeps its cache when a run dies, and the step resumes after Ollama drops a connection.
 - The claim checker missed a game outside the facts whose title extends an allowed one: with "The Binding of Isaac" in the history, "The Binding of Isaac: Rebirth" passed, because allowed titles were blanked out of the sentence first. Both checkers (Python and the browser twin) now match every title longest first, allowed or not; the shared cases cover it, and every cached generation's verdict is unchanged.
 - The Python model behind the goldens and the API blended without the top-500-per-row cut that the browser engine and the evaluation harness apply. It cut nothing on a 500-game slice, so nothing showed until the slice grew; it applies the cut now.
+
+### Known limitations
+
+- The play data ends in 2022. The 1,146 newer games reach you through their tags and studios only, and are marked as new.
+- Player quotes still come from the 2018 UCSD reviews, so games released since have none.
+- The retrieval grades for #33 still need two people; until then retrieval quality is not measured against labels.
+- Model-written sentences stay opt-in, on the judge's reading from v1.1.0.
+- The API's Hugging Face Space needs a paid plan, so the live demo is static: the ask box answers in the browser with templates.
 
 ## [1.1.0] - 2026-11-28
 
@@ -194,7 +208,8 @@ M0 Foundation: the repository, the data pipeline and its first full run, and the
 
 - HTML entities (including doubly escaped ones) in game titles, developers, publishers and tags.
 
-[Unreleased]: https://github.com/robertgeraldsenasin/whyfinder/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/robertgeraldsenasin/whyfinder/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/robertgeraldsenasin/whyfinder/compare/v1.1.0...v2.0.0
 [1.1.0]: https://github.com/robertgeraldsenasin/whyfinder/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/robertgeraldsenasin/whyfinder/compare/v0.2.0...v1.0.0
 [0.2.0]: https://github.com/robertgeraldsenasin/whyfinder/compare/v0.0.1...v0.2.0

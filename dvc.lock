@@ -5,15 +5,15 @@ stages:
     deps:
     - path: data/checksums.txt
       hash: md5
-      md5: 0b5d85eacbbf3d8ed2757dd2d21bc5ea
+      md5: dbbdaf5079cd740e071de40bd505ad43
       size: 557
     - path: src/whyfinder/data/fetch.py
       hash: md5
-      md5: 334434eb54b3c4f99719d329a2f2b042
-      size: 8699
+      md5: 9c4310b5fca65ca0091540c3c51e59ab
+      size: 11186
     - path: src/whyfinder/data/sources.py
       hash: md5
-      md5: fa4193c037600cab33f122382deafc1e
+      md5: fe9c88f7b94fb691d513d9a260906faa
       size: 3999
     params:
       params.yaml:
@@ -21,21 +21,21 @@ stages:
     outs:
     - path: data/raw
       hash: md5
-      md5: fe7f49df065b1463db33f1118a00cb41.dir
-      size: 4460551888
+      md5: dd043c6fa7006e25f472771212d586a0.dir
+      size: 4475626822
       nfiles: 5
   parse:
     cmd: uv run whyfinder data parse --workers 4
     deps:
     - path: data/raw
       hash: md5
-      md5: fe7f49df065b1463db33f1118a00cb41.dir
-      size: 4460551888
+      md5: dd043c6fa7006e25f472771212d586a0.dir
+      size: 4475626822
       nfiles: 5
     - path: src/whyfinder/data/kaggle.py
       hash: md5
-      md5: f6eb86d83412a6df95783f0306ab72b0
-      size: 9584
+      md5: a12f2bd1e5f3b3270dbc7ba6cbb08f4e
+      size: 11032
     - path: src/whyfinder/data/parse.py
       hash: md5
       md5: 808f485452a8ab6b4e6d89ff88f329fa
@@ -47,21 +47,21 @@ stages:
     outs:
     - path: data/interim
       hash: md5
-      md5: 074994a40420bddda1e04e1ea6e47849.dir
-      size: 1649120503
+      md5: 4dc0cb8ab608b4afac1f7b283024ce8e.dir
+      size: 1649345992
       nfiles: 5
   clean:
     cmd: uv run whyfinder data clean
     deps:
     - path: data/interim
       hash: md5
-      md5: 074994a40420bddda1e04e1ea6e47849.dir
-      size: 1649120503
+      md5: 4dc0cb8ab608b4afac1f7b283024ce8e.dir
+      size: 1649345992
       nfiles: 5
     - path: src/whyfinder/data/clean.py
       hash: md5
-      md5: 3b9ee78bea9001fb96c8361901f486b0
-      size: 7339
+      md5: 90d21bd688c77da412e6f4146db5de5e
+      size: 8371
     - path: src/whyfinder/data/contracts.py
       hash: md5
       md5: 8fe9f015981f45d7cfff54ec959f4667
@@ -73,22 +73,22 @@ stages:
     outs:
     - path: data/processed/clean_stats.json
       hash: md5
-      md5: 102a6f417e57942b401153592c6a2066
+      md5: d2485440f84fb2611805370b92c3d934
       size: 351
     - path: data/processed/games.parquet
       hash: md5
-      md5: bff52a3388c67aebe01cb4136fbe2be0
-      size: 36325447
+      md5: 5b01f9381ecc92abe2638681fe544da2
+      size: 36654911
     - path: data/processed/interactions_clean.parquet
       hash: md5
-      md5: 1fd556f606e6a04938738c2d7218b7bb
+      md5: 19486d5b2f7e1d30f45797b96d79f2f3
       size: 603119630
   kcore:
     cmd: uv run whyfinder data kcore
     deps:
     - path: data/processed/interactions_clean.parquet
       hash: md5
-      md5: 1fd556f606e6a04938738c2d7218b7bb
+      md5: 19486d5b2f7e1d30f45797b96d79f2f3
       size: 603119630
     - path: src/whyfinder/data/kcore.py
       hash: md5
@@ -100,7 +100,7 @@ stages:
     outs:
     - path: data/processed/interactions.parquet
       hash: md5
-      md5: 6b0cbb11d5336bf258e53bf83374e5b3
+      md5: 71b1d95ee35ac425d27cdf75b4365b8e
       size: 241860086
     - path: data/processed/kcore_stats.json
       hash: md5
@@ -111,12 +111,12 @@ stages:
     deps:
     - path: data/processed/interactions.parquet
       hash: md5
-      md5: 6b0cbb11d5336bf258e53bf83374e5b3
+      md5: 71b1d95ee35ac425d27cdf75b4365b8e
       size: 241860086
     - path: src/whyfinder/data/split.py
       hash: md5
-      md5: 986cfa69a5f1dba5f2c4b57ac262bea8
-      size: 5725
+      md5: ee2c96580a39062c24d2f5a898819322
+      size: 5848
     params:
       params.yaml:
         split:
@@ -127,19 +127,19 @@ stages:
     outs:
     - path: data/processed/cold.parquet
       hash: md5
-      md5: 4a73294cfa36681bd24d6ba9ec831ad1
+      md5: c8cf9de25b12b5800e4473bd6c756982
       size: 15624286
     - path: data/processed/test.parquet
       hash: md5
-      md5: 1f3499c9212e9b0a4762ec679d2116ca
+      md5: 06eec1f05a03f26431cd9b66f52b1efa
       size: 12294098
     - path: data/processed/train.parquet
       hash: md5
-      md5: c1edd0c9ca096ae6e48a621dddf1afb1
+      md5: e840689aecd0243040c7423156215b07
       size: 196500794
     - path: data/processed/valid.parquet
       hash: md5
-      md5: 25bfc4f50347028d92c59b809cc19f86
+      md5: daf1f5e06aa8a8220c46c6d914651ed1
       size: 15276657
     - path: data/split.json
       hash: md5
@@ -150,7 +150,7 @@ stages:
     deps:
     - path: data/processed/train.parquet
       hash: md5
-      md5: c1edd0c9ca096ae6e48a621dddf1afb1
+      md5: e840689aecd0243040c7423156215b07
       size: 196500794
     - path: src/whyfinder/data/features.py
       hash: md5
@@ -173,34 +173,34 @@ stages:
       size: 179
     - path: data/processed/items.parquet
       hash: md5
-      md5: 517e9dfbda193cfa254937adab93f985
+      md5: f595695153cb03fefa098a889f8a48a2
       size: 118732
     - path: data/processed/users.parquet
       hash: md5
-      md5: 29e20c0b79420fe71669ba43bef4b27d
+      md5: a2c5e90aef5c750a6eff9680c6e28861
       size: 29609841
   subsample:
     cmd: uv run whyfinder data subsample
     deps:
     - path: data/processed/cold.parquet
       hash: md5
-      md5: 4a73294cfa36681bd24d6ba9ec831ad1
+      md5: c8cf9de25b12b5800e4473bd6c756982
       size: 15624286
     - path: data/processed/games.parquet
       hash: md5
-      md5: bff52a3388c67aebe01cb4136fbe2be0
-      size: 36325447
+      md5: 5b01f9381ecc92abe2638681fe544da2
+      size: 36654911
     - path: data/processed/test.parquet
       hash: md5
-      md5: 1f3499c9212e9b0a4762ec679d2116ca
+      md5: 06eec1f05a03f26431cd9b66f52b1efa
       size: 12294098
     - path: data/processed/train.parquet
       hash: md5
-      md5: c1edd0c9ca096ae6e48a621dddf1afb1
+      md5: e840689aecd0243040c7423156215b07
       size: 196500794
     - path: data/processed/valid.parquet
       hash: md5
-      md5: 25bfc4f50347028d92c59b809cc19f86
+      md5: daf1f5e06aa8a8220c46c6d914651ed1
       size: 15276657
     - path: src/whyfinder/data/subsample.py
       hash: md5
@@ -212,23 +212,23 @@ stages:
     outs:
     - path: data/ci
       hash: md5
-      md5: 7b4a0e81e04193c8f39940761f9614f8.dir
-      size: 41557129
+      md5: 98b6c12bf6c87ca31244f3dbee73f19c.dir
+      size: 41886593
       nfiles: 6
   stats:
     cmd: uv run whyfinder data stats
     deps:
     - path: data/ci/manifest.json
       hash: md5
-      md5: c021f1770f1bfcf07b0ba1d02262da00
+      md5: ff4d7af854b62a4b8b88ae61e0717a88
       size: 229
     - path: data/interim/parse_stats.json
       hash: md5
-      md5: 1fec7e1327dad1c399e932a5a9fe9e8d
+      md5: 4b09378669d2f98bd42d78137a44541f
       size: 316
     - path: data/processed/clean_stats.json
       hash: md5
-      md5: 102a6f417e57942b401153592c6a2066
+      md5: d2485440f84fb2611805370b92c3d934
       size: 351
     - path: data/processed/features_stats.json
       hash: md5
@@ -245,18 +245,18 @@ stages:
     outs:
     - path: data/stats.json
       hash: md5
-      md5: 6316da111eb89b870d759bb55d9b8bed
+      md5: 7f802b06da9681f22bd5dbc4c78f09db
       size: 2416
   export_demo:
     cmd: uv run whyfinder export demo
     deps:
     - path: data/processed/games.parquet
       hash: md5
-      md5: bff52a3388c67aebe01cb4136fbe2be0
-      size: 36325447
+      md5: 5b01f9381ecc92abe2638681fe544da2
+      size: 36654911
     - path: data/processed/train.parquet
       hash: md5
-      md5: c1edd0c9ca096ae6e48a621dddf1afb1
+      md5: e840689aecd0243040c7423156215b07
       size: 196500794
     - path: data/split.json
       hash: md5
@@ -264,8 +264,8 @@ stages:
       size: 914
     - path: src/whyfinder/export/demo.py
       hash: md5
-      md5: 8be0bfdcd568959a23e8bd9f0ef8a5d2
-      size: 8042
+      md5: 2903a496aee2adf76be5307f95268a6a
+      size: 8068
     params:
       params.yaml:
         demo:
@@ -281,19 +281,19 @@ stages:
     outs:
     - path: data/export/demo-slice.json
       hash: md5
-      md5: c0021fd43241599e7c8bb060c0333d37
-      size: 2838356
+      md5: 68856fb4adfc40c85e2ec5fe0ac3426b
+      size: 2838482
   export_reviews:
     cmd: uv run whyfinder export reviews
     deps:
     - path: data/export/demo-slice.json
       hash: md5
-      md5: c0021fd43241599e7c8bb060c0333d37
-      size: 2838356
+      md5: 68856fb4adfc40c85e2ec5fe0ac3426b
+      size: 2838482
     - path: data/interim
       hash: md5
-      md5: 074994a40420bddda1e04e1ea6e47849.dir
-      size: 1649120503
+      md5: 4dc0cb8ab608b4afac1f7b283024ce8e.dir
+      size: 1649345992
       nfiles: 5
     - path: data/split.json
       hash: md5
@@ -315,3 +315,102 @@ stages:
       hash: md5
       md5: 01453c582aba44de5cd2ef7288c5e9c5
       size: 1773110
+  export_catalogue:
+    cmd: uv run whyfinder export catalogue
+    deps:
+    - path: data/export/demo-slice.json
+      hash: md5
+      md5: 68856fb4adfc40c85e2ec5fe0ac3426b
+      size: 2838482
+    - path: data/processed/games.parquet
+      hash: md5
+      md5: 5b01f9381ecc92abe2638681fe544da2
+      size: 36654911
+    - path: data/processed/train.parquet
+      hash: md5
+      md5: e840689aecd0243040c7423156215b07
+      size: 196500794
+    - path: data/processed/valid.parquet
+      hash: md5
+      md5: daf1f5e06aa8a8220c46c6d914651ed1
+      size: 15276657
+    - path: data/split.json
+      hash: md5
+      md5: 3c0cc5f338a546db694e52b7bd8e8f96
+      size: 914
+    - path: src/whyfinder/core
+      hash: md5
+      md5: 5557eff3532b460fb0cae66eebae1bd0.dir
+      size: 34232
+      nfiles: 12
+    - path: src/whyfinder/eval/served.py
+      hash: md5
+      md5: 9c7537fc0763b8f4840edd751f94d029
+      size: 3892
+    - path: src/whyfinder/export/catalogue.py
+      hash: md5
+      md5: 552c942377251dd6c42e67138db6ffb4
+      size: 26019
+    - path: src/whyfinder/graph
+      hash: md5
+      md5: d2c66fe30558c167bfbece07be119f1f.dir
+      size: 30295
+      nfiles: 6
+    - path: src/whyfinder/rag/games.py
+      hash: md5
+      md5: 5f1b32669d3f5e2098115be1d1743e6a
+      size: 10750
+    - path: src/whyfinder/rag/lsa.py
+      hash: md5
+      md5: b9fc7ba1cbdf12ed1c16869ad98e8451
+      size: 3968
+    - path: src/whyfinder/rag/text.py
+      hash: md5
+      md5: 24cf771685853e6f04ab68f5be9e3d16
+      size: 3355
+    params:
+      params.yaml:
+        blend:
+          beta: 0.25
+          top_k_per_row: 500
+        catalogue:
+          played: 12000
+          new_min_reviews: 2000
+          new_max: 3000
+          row_k: 100
+          shard_games: 128
+          layout_neighbors: 8
+          lsa_dim: 64
+        data.confidence:
+          alpha: 1.0
+          eps: 1.0
+        data.source: kaggle
+        dpp:
+          candidates: 100
+          theta: 1.0
+        ease:
+          lambda: 500.0
+        eval.bootstrap_resamples: 2000
+        eval.k: 10
+        eval.max_users: 20000
+        graph:
+          restart_alpha: 0.15
+          push_eps: 1e-06
+          top_m: 200
+          tags_per_game: 20
+          coplay_per_game: 20
+          weights:
+            tag: 1.0
+            developer: 1.0
+            publisher: 0.5
+            coplay: 1.0
+        rag.lsa.min_df: 2
+        recency:
+          half_life_days: 180
+        seed: 20261117
+    outs:
+    - path: data/export/catalogue
+      hash: md5
+      md5: 9376bd95354af27359fa93c34071b853.dir
+      size: 25815447
+      nfiles: 109
