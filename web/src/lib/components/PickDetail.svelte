@@ -1,7 +1,7 @@
 <script lang="ts">
   import { PIPS, rankLabel, rankName, split, SUITS, suitOf } from '../cards';
   import { sharedTerms, topTerms, type Voice, voices } from '../evidence';
-  import { list, num, pct, price, studio } from '../format';
+  import { int, list, num, pct, price, steamLabel, studio } from '../format';
   import { settings } from '../settings.svelte';
   import { colorAt, gradient, tier } from '../sky';
   import * as sfx from '../sfx';
@@ -98,6 +98,12 @@
             {#if game.year}<span>{game.year}</span>{/if}
             <span>{price(game.price)}</span>
           </p>
+          {#if steamLabel(game.positive, game.reviews)}
+            <p class="reviews">
+              <strong>{steamLabel(game.positive, game.reviews)}</strong>
+              <span>{pct(game.positive ?? 0)} of {int(game.reviews ?? 0)} reviews</span>
+            </p>
+          {/if}
         </div>
 
         <div class="inner">
@@ -106,6 +112,21 @@
               View on Steam
             </a>
             <button class="btn ghost" onclick={() => ((app.stage = 6), app.go('hood'))}>How this was worked out</button>
+          </div>
+          <!-- Feedback on the pick (#122): keep it, hide it, or say you have played it. -->
+          <div class="feedback" role="group" aria-label="This pick and you">
+            <button class="chip-btn" aria-pressed={app.saved.includes(e.pick)} onclick={() => app.toggleSave(e.pick)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z" /></svg>
+              {app.saved.includes(e.pick) ? 'Saved' : 'Save for later'}
+            </button>
+            <button class="chip-btn" disabled={app.history.some((h) => h.index === e.pick)} onclick={() => app.played(e.pick)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" /></svg>
+              I've played it
+            </button>
+            <button class="chip-btn" onclick={() => app.hide(e.pick)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+              Not for me
+            </button>
           </div>
 
           <div class="closeness">
@@ -338,6 +359,60 @@
       transform: rotate(-18deg) scale(1.8);
     }
   }
+  .reviews {
+    margin: 4px 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    font-size: var(--text-xs);
+    color: var(--on-bone-muted);
+  }
+  .reviews strong {
+    color: var(--on-bone);
+  }
+  .feedback {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+  }
+  .chip-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 6px 12px 5px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--text);
+    font-size: var(--text-sm);
+    cursor: pointer;
+  }
+  .chip-btn:hover:not([disabled]) {
+    border-color: var(--crimson-text);
+    background: var(--raised);
+  }
+  .chip-btn[disabled] {
+    cursor: default;
+    color: var(--muted);
+  }
+  .chip-btn[aria-pressed='true'] {
+    border-color: var(--crimson);
+    color: var(--crimson-text);
+  }
+  .chip-btn svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .chip-btn[aria-pressed='true'] svg {
+    fill: currentColor;
+  }
+
   /* Previous and next, so a phone moves through the hand without closing the sheet. */
   .step {
     display: flex;

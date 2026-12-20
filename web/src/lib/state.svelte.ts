@@ -6,8 +6,10 @@ import type { ModelFile, Slice } from '../engine/types';
 import { EngineClient } from './engine-client';
 import { apiBase, askRemote } from './api';
 import type { Evidence } from './evidence';
+import { type Memory, readMemory, readShare, shareUrl, withoutShare, writeMemory } from './memory';
 import { allowedMask, type Filters, merge, NO_FILTERS, parseQuery } from './query';
 import { settings } from './settings.svelte';
+import { toasts } from './toast.svelte';
 
 export type View = 'discover' | 'hood' | 'architecture';
 
@@ -103,12 +105,34 @@ class AppState {
   askApi: string | null = (import.meta.env.VITE_WHYFINDER_API as string | undefined)?.replace(/\/+$/, '') || null;
   /** Filters from a described query (FR-18, FR-23) and the words it could not place. */
   filters = $state.raw<Filters>(NO_FILTERS);
+  /** Feedback on picks (#122): games you hid ("Not for me"), games you saved for later (both kept in
+   * this browser), and the picks of hands you passed on with "Deal another hand" (this visit only). */
+  hidden = $state.raw<number[]>([]);
+  saved = $state.raw<number[]>([]);
+  passed = $state.raw<number[]>([]);
+  /** Deal without the show: a returning visitor's hand, a re-deal after hiding a pick. */
+  quietDeal = $state(false);
+  /** Memory is written only once it has been read, so a slow start cannot wipe it. */
+  remembering = false;
   unresolved = $state.raw<string[]>([]);
   verified = $state.raw<{ cB: number; cPi: number; seconds: number; cBModel: number; cPiModel: number } | null>(null);
   client: EngineClient | null = null;
 
   get historyKey(): string {
-    return this.history.map((h) => `${h.index}:${h.hours}`).join(',') + `|${this.beta}|${this.theta}|${JSON.stringify(this.filters)}`;
+    return (
+      this.history.map((h) => `${h.index}:${h.hours}`).join(',') +
+      `|${this.beta}|${this.theta}|${JSON.stringify(this.filters)}|${this.hidden.join(',')}|${this.passed.join(',')}`
+    );
+  }
+
+  /** The games a hand may hold: the filters, less what you hid or passed on (null: all of them). */
+  allowed(): boolean[] | null {
+    const games = this.slice?.games ?? [];
+    const mask = allowedMask(games, this.filters);
+    if (!this.hidden.length && !this.passed.length) return mask;
+    const out = mask ?? games.map(() => true);
+    for (const i of [...this.hidden, ...this.passed]) if (i < out.length) out[i] = false;
+    return out;
   }
 
   /** Read a description: anchors join your sky, filters are added, unknown words are kept to show. */
@@ -134,7 +158,7 @@ class AppState {
     if (!this.client || !question.trim()) return;
     this.asking = true;
     const games = this.slice?.games ?? [];
-    const allowed = allowedMask(games, this.filters);
+    const allowed = this.allowed();
     const history: [number, number][] = this.history.map((h) => [h.index, h.hours]);
     const api = this.api ?? this.askApi;
     try {
@@ -212,6 +236,8 @@ class AppState {
         (p) => (this.progress = p),
       );
       this.progress = null;
+      // A shared link's sky, or the one this browser remembers (#122).
+      this.recall();
       // Review evidence is optional: the demo works without it.
       fetch(`${base}data/reviews.json`)
         .then((r) => (r.ok ? (r.json() as Promise<Evidence>) : null))
@@ -228,20 +254,165 @@ class AppState {
   }
 
   remove(index: number): void {
+    const at = this.history.findIndex((h) => h.index === index);
+    if (at < 0) return;
+    const item = this.history[at];
+    const before = this.snapshot();
     this.history = this.history.filter((h) => h.index !== index);
     if (this.history.length === 0) {
       this.result = null;
       this.filters = NO_FILTERS;
       this.unresolved = [];
+      this.passed = [];
     }
+    toasts.show(`Removed ${this.title(item.index)}.`, { label: 'Undo', run: () => this.restoreSnapshot(before) });
+  }
+
+  title(index: number): string {
+    return this.slice?.games[index]?.title ?? 'that game';
+  }
+
+  /** Not for me: the pick leaves this hand and is never dealt again here, until you show it again. */
+  hide(index: number): void {
+    if (this.hidden.includes(index)) return;
+    this.hidden = [...this.hidden, index];
+    toasts.show(`${this.title(index)} won't be dealt again.`, { label: 'Undo', run: () => this.unhide(index) });
+    if (this.result) void this.find({ quiet: true });
+  }
+
+  unhide(index: number): void {
+    if (!this.hidden.includes(index)) return;
+    this.hidden = this.hidden.filter((i) => i !== index);
+    if (this.result) void this.find({ quiet: true });
+  }
+
+  /** Save for later, or take it off the list. */
+  toggleSave(index: number): void {
+    const on = !this.saved.includes(index);
+    this.saved = on ? [...this.saved, index] : this.saved.filter((i) => i !== index);
+    toasts.show(on ? `${this.title(index)} saved for later, in Your sky.` : `${this.title(index)} taken off your saved list.`, {
+      label: 'Undo',
+      run: () => this.toggleSave(index),
+    });
+  }
+
+  /** I've played it: the pick joins your sky; the hand updates when you ask for it. */
+  played(index: number): void {
+    if (this.history.some((h) => h.index === index)) return;
+    if (this.history.length >= 12) {
+      toasts.show('Your sky is full: twelve games. Remove one to add another.');
+      return;
+    }
+    this.add(index);
+    toasts.show(`${this.title(index)} joined your sky.`, { label: 'Deal the new hand', run: () => void this.find() });
+  }
+
+  /** Deal another hand: ten new picks, the ones shown now passed on for this visit. */
+  async anotherHand(): Promise<void> {
+    if (!this.result) return;
+    this.passed = [...this.passed, ...this.result.picks.filter((p) => !this.passed.includes(p))];
+    await this.find();
+  }
+
+  /** Back to the first hand: nothing passed on. */
+  async firstHand(): Promise<void> {
+    this.passed = [];
+    await this.find();
+  }
+
+  /** Start over from the title screen; your saved and hidden games stay. */
+  startOver(): void {
+    const before = this.snapshot();
+    this.history = [];
+    this.result = null;
+    this.filters = NO_FILTERS;
+    this.unresolved = [];
+    this.passed = [];
+    this.asked = null;
+    toasts.show('Your sky is empty again.', { label: 'Undo', run: () => this.restoreSnapshot(before) });
+  }
+
+  private snapshot() {
+    return { history: this.history, filters: this.filters, passed: this.passed, result: this.result, resultFor: this.resultFor, selected: this.selected };
+  }
+
+  private restoreSnapshot(s: ReturnType<AppState['snapshot']>): void {
+    this.history = s.history;
+    this.filters = s.filters;
+    this.passed = s.passed;
+    // The same sky as before: its hand comes back as it was, without a new deal.
+    this.result = s.result;
+    this.resultFor = s.resultFor;
+    this.selected = s.selected;
+    this.quietDeal = true;
+  }
+
+  /** Remember the sky in this browser (#122), by Steam ID. */
+  remember(): void {
+    const games = this.slice?.games;
+    if (!this.remembering || !games) return;
+    const id = (i: number) => games[i]?.id;
+    writeMemory({
+      sky: this.history.map((h) => [id(h.index), h.hours] as [number, number]).filter(([g]) => g),
+      filters: this.filters,
+      hidden: this.hidden.map(id).filter(Boolean),
+      saved: this.saved.map(id).filter(Boolean),
+    });
+  }
+
+  /** On arrival: a shared link's sky, or the one this browser remembers; then its hand, at once. */
+  recall(): void {
+    const games = this.slice?.games;
+    if (!games) return;
+    const index = new Map(games.map((g, i) => [g.id, i]));
+    const ids = (list: number[]) => list.map((g) => index.get(g)).filter((i): i is number => i !== undefined);
+    const memory = readMemory();
+    const shared = readShare(location.search);
+    if (memory) {
+      this.hidden = ids(memory.hidden);
+      this.saved = ids(memory.saved);
+    }
+    const use = (m: Pick<Memory, 'sky' | 'filters'>) => {
+      this.history = m.sky.filter(([g]) => index.has(g)).map(([g, hours]) => ({ index: index.get(g)!, hours }));
+      this.filters = m.filters;
+    };
+    if (shared) {
+      history.replaceState(history.state, '', withoutShare(location.href));
+      const before = memory;
+      use(shared);
+      const missing = shared.sky.length - this.history.length;
+      toasts.show(
+        `You opened a shared sky of ${this.history.length} ${this.history.length === 1 ? 'game' : 'games'}${missing ? ` (${missing} not in this catalogue)` : ''}.`,
+        before?.sky.length
+          ? {
+              label: 'Back to mine',
+              run: () => {
+                use(before);
+                if (this.history.length) void this.find({ quiet: true });
+                else this.result = null;
+              },
+            }
+          : undefined,
+      );
+    } else if (memory) use(memory);
+    this.remembering = true;
+    if (this.history.length) void this.find({ quiet: true });
+  }
+
+  /** The link that opens your sky and filters anywhere. */
+  shareLink(): string {
+    const games = this.slice?.games ?? [];
+    const page = `${location.origin}${location.pathname}`;
+    return shareUrl(page, this.history.map((h) => [games[h.index].id, h.hours]), this.filters);
   }
 
   setHours(index: number, hours: number): void {
     this.history = this.history.map((h) => (h.index === index ? { ...h, hours } : h));
   }
 
-  async find(): Promise<void> {
+  async find(opts: { quiet?: boolean } = {}): Promise<void> {
     if (!this.client || this.history.length === 0) return;
+    this.quietDeal = !!opts.quiet;
     this.running = true;
     const key = this.historyKey;
     try {
@@ -249,7 +420,7 @@ class AppState {
         this.history.map((h) => [h.index, h.hours]),
         this.beta,
         this.theta,
-        allowedMask(this.slice?.games ?? [], this.filters),
+        this.allowed(),
       );
       const sameGames = this.resultFor.split('|')[0] === key.split('|')[0];
       this.result = result;

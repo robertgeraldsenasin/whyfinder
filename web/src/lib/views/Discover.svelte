@@ -3,6 +3,7 @@
   import { PIPS } from '../cards';
   import AskResults from '../components/AskResults.svelte';
   import FilterChips from '../components/FilterChips.svelte';
+  import FilterPanel from '../components/FilterPanel.svelte';
   import GameArt from '../components/GameArt.svelte';
   import HandList from '../components/HandList.svelte';
   import OmniBox from '../components/OmniBox.svelte';
@@ -17,7 +18,8 @@
 
   const games = $derived(app.slice?.games ?? []);
   const latest = $derived(games.reduce((y, g) => Math.max(y, g.year ?? 0), 0));
-  const result = $derived(app.result && !app.stale ? app.result : null);
+  // A changed sky keeps its hand on screen, marked out of date, until you update it (#122).
+  const result = $derived(app.result);
   const closeness = $derived(result ? closenessOf(result.scores, result.history.map(([j]) => j)) : null);
   const landedAll = $derived(!!result && app.landed >= result.picks.length);
 
@@ -75,7 +77,7 @@
     void app.wide;
     untrack(() => {
       sheet = false;
-      ace = !!app.result?.picks.length && !app.wide;
+      ace = !!app.result?.picks.length && !app.wide && !app.quietDeal;
     });
   });
   $effect(() => {
@@ -95,7 +97,7 @@
   let tail = 0;
   let showTop = $state(0);
   $effect(() => {
-    const busy = !app.reducedMotion && (app.running || app.falling);
+    const busy = !app.reducedMotion && !app.quietDeal && (app.running || app.falling);
     untrack(() => {
       clearTimeout(tail);
       if (busy && !app.show) {
@@ -255,7 +257,7 @@
     <div class="command">
       <div class="omni-wrap"><OmniBox /></div>
       <button class="btn primary find" class:quiet={!canFind && !!app.result} disabled={!canFind} onclick={find}>{findLabel}</button>
-      <div class="chips"><FilterChips /></div>
+      <div class="chips"><FilterPanel /><FilterChips /></div>
     </div>
 
     <div class="tabs" role="tablist" aria-label="Discover" tabindex="-1">
@@ -542,8 +544,11 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
   }
-  .chips:empty {
-    display: none;
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px var(--space-3);
   }
   .find {
     padding: 13px 18px 11px;

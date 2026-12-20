@@ -6,6 +6,7 @@
    * The list never takes Enter by itself; the arrow keys choose a game first.
    */
   import * as sfx from '../sfx';
+  import { titleIndex } from '../search';
   import { app } from '../state.svelte';
   import GameArt from './GameArt.svelte';
 
@@ -22,20 +23,8 @@
   const games = $derived(app.slice?.games ?? []);
   const owned = $derived(new Set(app.history.map((h) => h.index)));
   const full = $derived(app.history.length >= 12);
-  const matches = $derived.by(() => {
-    const q = text.trim().toLowerCase();
-    if (q.length < 2 || full) return [] as number[];
-    const hits: [number, number][] = [];
-    games.forEach((g, i) => {
-      if (owned.has(i)) return;
-      const at = g.title.toLowerCase().indexOf(q);
-      if (at >= 0) hits.push([i, (at === 0 ? 0 : 1) * 1e9 - (g.plays || (g.reviews ?? 0) / 20)]);
-    });
-    return hits
-      .sort((a, b) => a[1] - b[1])
-      .slice(0, 6)
-      .map(([i]) => i);
-  });
+  // Forgiving (lib/search.ts): "dark souls 3", "gta v", "rdr2" and one typo all find their game.
+  const matches = $derived(full || text.trim().length < 2 ? [] : titleIndex(games).search(text, 6, owned));
   const showList = $derived(open && matches.length > 0);
   const placeholder = $derived(
     !games.length

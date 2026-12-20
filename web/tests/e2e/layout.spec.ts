@@ -20,7 +20,8 @@ async function dealt(page: Page): Promise<void> {
   await expect(preset).toBeEnabled({ timeout: 30_000 });
   await preset.click();
   const skip = page.getByRole('button', { name: 'Skip' });
-  if (await skip.isVisible()) await skip.click();
+  // The show may end on its own while the click waits: then there is nothing to skip.
+  await skip.click({ timeout: 5_000 }).catch(() => undefined);
   await expect(picks(page)).toHaveCount(10, { timeout: 15_000 });
   await expect(skip).toBeHidden();
   // A phone turns the Ace's card over in its sheet once the show is over: close it.
