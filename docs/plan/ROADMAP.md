@@ -73,6 +73,21 @@ gantt
 - [x] `pages.yml` deploy with health check; ADR-0008
 - [x] Sealed test-set results ✓ (v0.2.0), model card ✓, portfolio case study ✓ (`docs/case-study.md`), demo GIF ✓, paper draft ✓ (`docs/paper/whyfinder.md`)
 
+## After v1 · v2.0.0 (December 2026)
+
+Shipped ahead of the v1.0 date; every item merged with CI green and released as
+[v2.0.0](https://github.com/robertgeraldsenasin/whyfinder/releases/tag/v2.0.0).
+
+- [x] Kaggle's 35.3M recommendations to 2022 and FronkonGames' metadata (ADR-0021, #113); the metadata pin moved to v66 when Kaggle dropped v65 (#130)
+- [x] The served catalogue: 13,146 games built offline, equal to the Python build (ADR-0022, FR-25)
+- [x] The ask box: BM25 and LSA in the browser, fused with your sky (ADR-0023, FR-24)
+- [x] Redesign: art cards, the sky band, light and dark themes, the deal as a show (ADR-0024)
+- [x] Quality of life: memory, sharing, forgiving search, feedback on picks, a filters panel (ADR-0025, FR-26 to FR-28)
+- [x] Failing well: retries, notes instead of a blank page, one title search for site and API (ADR-0026, NFR-11)
+- [x] Sealed test results on the new data: every ADR-0006 target met (README, model card)
+- [ ] Retrieval grades from two people (#33)
+- [ ] The data clean stage peaks at 13.4 GB on a 16 GB runner: room to spare before the next dataset grows
+
 ## Definition of done
 
 - **Issue:** its acceptance criterion passes in CI; tests include a failure path; `make verify` passes;
