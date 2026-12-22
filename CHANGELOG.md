@@ -5,8 +5,18 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Descriptions without commas are understood, on the site and in the API: "like portal 2 under $20", "co-op like portal 2 after 2015", "portal 2 co-op", "like portal 2 or terraria" and "like Portal 2 but free" each read as games, tags, a price and years instead of being left unresolved as a whole. A run of tags alone ("roguelike horror") stays as words for the ask box to weigh, and "from 2015 to 2020" reads as a range (#135).
+- The API says when a description names no game, and what it could not read, instead of "none of these games is in the catalogue" (#136).
+- On small phones the box's long placeholder ends in an ellipsis instead of being cut mid-word (#137).
+- Two end-to-end helpers no longer wait out their timeout on a Skip button that the show has already removed (#138).
+
 ### Changed
 
+- Exact title lookups use a map in both search twins instead of scanning every title (#134).
+- The roadmap lists what v2.0.0 shipped and what is still open, and ticks the entailment metric that ADR-0009 measured (#139).
+- Pull requests are made of small commits that each pass the checks, and are merged by rebase so every commit shows on main (#148).
 - The README results, the model card and `results/` are v2.0.0's sealed test numbers on the Kaggle catalogue, where Whyfinder meets every ADR-0006 target (0.0628 NDCG@10 against popularity's 0.0211); the case study and paper draft say that their numbers are v1.1.0's (#126).
 
 ## [2.0.0] - 2026-12-20
