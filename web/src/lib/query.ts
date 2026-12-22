@@ -137,6 +137,83 @@ export function clauses(text: string, games: SliceGame[]): string[] {
   return out;
 }
 
+/** What one clause can say: a game to start from, a tag, a price cap or a span of years. */
+type Piece =
+  | { kind: 'anchor'; index: number }
+  | { kind: 'tag'; tag: string }
+  | { kind: 'price'; max: number }
+  | { kind: 'years'; min: number | null; max: number | null };
+
+/** Words a description can carry between its pieces without meaning anything to the parser. */
+const FILLER = new Set(['or', 'but', 'plus', 'also', 'games', 'game', 'something', 'anything', 'some']);
+/** The longest piece tried inside a clause, in words ("like" and a long title). */
+const MAX_PIECE_WORDS = 10;
+
+/** What a whole clause (lower case, single spaces) says, or null. */
+function readClause(c: string, games: SliceGame[], vocabulary: Map<string, string>): Piece | null {
+  let m: RegExpMatchArray | null;
+  if ((m = c.match(LIKE))) {
+    const i = findGame(m[1], games);
+    return i === null ? null : { kind: 'anchor', index: i };
+  }
+  if (c === 'free' || c === 'free to play' || c === 'f2p') return { kind: 'price', max: 0 };
+  if ((m = c.match(PRICE))) return { kind: 'price', max: Number(m[1]) };
+  if ((m = c.match(AFTER))) return { kind: 'years', min: Number(m[2]) + (m[1] === 'after' ? 1 : 0), max: null };
+  if ((m = c.match(BEFORE))) return { kind: 'years', min: null, max: Number(m[2]) - (m[1] === 'before' ? 1 : 0) };
+  if ((m = c.match(RANGE))) {
+    return { kind: 'years', min: Math.min(Number(m[1]), Number(m[2])), max: Math.max(Number(m[1]), Number(m[2])) };
+  }
+  if ((m = c.match(DECADE))) return { kind: 'years', min: Number(`${m[1]}0`), max: Number(`${m[1]}0`) + 9 };
+  if (/^(?:19|20)\d\d$/.test(c)) return { kind: 'years', min: Number(c), max: Number(c) };
+  const tag = tagFor(c, vocabulary);
+  if (tag) return { kind: 'tag', tag };
+  const i = titleIndex(games).exact(c);
+  return i === null ? null : { kind: 'anchor', index: i };
+}
+
+/**
+ * A clause that says nothing as a whole, read as a run of pieces that each do: "like portal 2
+ * under $20", "co-op like portal 2 after 2015", "portal 2 co-op", "like portal 2 or terraria".
+ * Filler words may sit between pieces; any other word left over and the clause stays unresolved.
+ * The reading with the fewest pieces wins, then the one with the fewest words inside its games
+ * (so "or" is not swallowed into a title), then the longest first piece. A reading made only of
+ * tags ("roguelike horror") stays as words, for the ask box to weigh rather than require; commas
+ * ("roguelike, horror") still make them filters.
+ */
+function readPieces(c: string, read: (piece: string) => Piece | null): Piece[] | null {
+  const words = c.split(' ').filter(Boolean);
+  const n = words.length;
+  if (n < 2) return null;
+  type Best = { pieces: number; gameWords: number; take: number; piece: Piece | null };
+  const best: (Best | null)[] = new Array(n + 1).fill(null);
+  best[n] = { pieces: 0, gameWords: 0, take: 0, piece: null };
+  for (let i = n - 1; i >= 0; i--) {
+    let here: Best | null = null;
+    const next = best[i + 1];
+    if (FILLER.has(words[i]) && next) here = { pieces: next.pieces, gameWords: next.gameWords, take: 1, piece: null };
+    for (let len = Math.min(MAX_PIECE_WORDS, n - i); len >= 1; len--) {
+      const rest = best[i + len];
+      if (!rest) continue;
+      const piece = read(words.slice(i, i + len).join(' '));
+      if (!piece) continue;
+      const pieces = rest.pieces + 1;
+      const gameWords = rest.gameWords + (piece.kind === 'anchor' ? len : 0);
+      if (!here || pieces < here.pieces || (pieces === here.pieces && gameWords < here.gameWords)) {
+        here = { pieces, gameWords, take: len, piece };
+      }
+    }
+    best[i] = here;
+  }
+  if (!best[0] || best[0].pieces === 0) return null;
+  const out: Piece[] = [];
+  for (let i = 0; i < n; ) {
+    const b = best[i]!;
+    if (b.piece) out.push(b.piece);
+    i += b.take;
+  }
+  return out.every((p) => p.kind === 'tag') ? null : out;
+}
+
 export function parseQuery(text: string, games: SliceGame[]): ParsedQuery {
   const vocabulary = new Map<string, string>();
   for (const g of games) for (const t of g.tags) vocabulary.set(fold(t), t);
@@ -144,39 +221,30 @@ export function parseQuery(text: string, games: SliceGame[]): ParsedQuery {
   const tags: string[] = [];
   const unresolved: string[] = [];
   const f: Filters = { ...NO_FILTERS, tags };
+  const seen = new Map<string, Piece | null>();
+  const read = (piece: string): Piece | null => {
+    if (!seen.has(piece)) seen.set(piece, readClause(piece, games, vocabulary));
+    return seen.get(piece)!;
+  };
   for (const raw of clauses(text, games)) {
     const c = raw.toLowerCase().replace(/\s+/g, ' ');
-    let m: RegExpMatchArray | null;
-    if ((m = c.match(LIKE))) {
-      const i = findGame(m[1], games);
-      if (i === null) unresolved.push(raw);
-      else if (!anchors.includes(i)) anchors.push(i);
-    } else if (c === 'free' || c === 'free to play' || c === 'f2p') {
-      f.maxPrice = 0;
-    } else if ((m = c.match(PRICE))) {
-      f.maxPrice = Number(m[1]);
-    } else if ((m = c.match(AFTER))) {
-      f.yearMin = Number(m[2]) + (m[1] === 'after' ? 1 : 0);
-    } else if ((m = c.match(BEFORE))) {
-      f.yearMax = Number(m[2]) - (m[1] === 'before' ? 1 : 0);
-    } else if ((m = c.match(RANGE))) {
-      f.yearMin = Math.min(Number(m[1]), Number(m[2]));
-      f.yearMax = Math.max(Number(m[1]), Number(m[2]));
-    } else if ((m = c.match(DECADE))) {
-      f.yearMin = Number(`${m[1]}0`);
-      f.yearMax = f.yearMin + 9;
-    } else if (/^(?:19|20)\d\d$/.test(c)) {
-      f.yearMin = f.yearMax = Number(c);
-    } else {
-      const tag = tagFor(c, vocabulary);
-      if (tag) {
-        if (!tags.includes(tag)) tags.push(tag);
-        continue;
+    const whole = read(c);
+    const pieces = whole ? [whole] : readPieces(c, read);
+    if (!pieces) {
+      unresolved.push(raw);
+      continue;
+    }
+    for (const p of pieces) {
+      if (p.kind === 'anchor') {
+        if (!anchors.includes(p.index)) anchors.push(p.index);
+      } else if (p.kind === 'tag') {
+        if (!tags.includes(p.tag)) tags.push(p.tag);
+      } else if (p.kind === 'price') {
+        f.maxPrice = p.max;
+      } else {
+        if (p.min !== null) f.yearMin = p.min;
+        if (p.max !== null) f.yearMax = p.max;
       }
-      const i = titleIndex(games).exact(c);
-      if (i !== null) {
-        if (!anchors.includes(i)) anchors.push(i);
-      } else unresolved.push(raw);
     }
   }
   return { anchors, filters: f, unresolved };
