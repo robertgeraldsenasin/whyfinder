@@ -69,6 +69,8 @@ interface Entry {
 
 export class TitleIndex {
   private entries: Entry[];
+  /** A title's words → its most played game (the first on a tie), for exact lookups. */
+  private byWords = new Map<string, number>();
 
   constructor(private games: SliceGame[]) {
     this.entries = games.map((g) => {
@@ -81,6 +83,10 @@ export class TitleIndex {
         if (ws[0] === 'the' && ws.length > 1) forms.add(initials(ws.slice(1)));
       }
       return { words, joined: words.join(' '), initials: [...forms] };
+    });
+    this.entries.forEach((e, i) => {
+      const held = this.byWords.get(e.joined);
+      if (held === undefined || (games[i].plays || 0) > (games[held].plays || 0)) this.byWords.set(e.joined, i);
     });
   }
 
@@ -139,13 +145,8 @@ export class TitleIndex {
 
   /** Is the phrase exactly a title, by its words? */
   exact(text: string): number | null {
-    const q = titleWords(text).join(' ');
     if (!longEnough(text)) return null;
-    let best: number | null = null;
-    this.entries.forEach((e, i) => {
-      if (e.joined === q && (best === null || (this.games[i].plays || 0) > (this.games[best].plays || 0))) best = i;
-    });
-    return best;
+    return this.byWords.get(titleWords(text).join(' ')) ?? null;
   }
 }
 

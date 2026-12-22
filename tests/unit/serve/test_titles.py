@@ -46,6 +46,21 @@ def test_allows_one_edit_and_no_more() -> None:
     assert not within_one("abcd", "abdc" + "x")
 
 
+def test_exact_gives_the_most_played_of_same_titles_and_the_first_on_a_tie() -> None:
+    same = [
+        {"id": 1, "title": "Doom", "plays": 10},
+        {"id": 2, "title": "DOOM", "plays": 30},
+        {"id": 3, "title": "Doom\u2122", "plays": 30},
+        {"id": 4, "title": "Quake", "plays": 0},
+        {"id": 5, "title": "QUAKE"},
+    ]
+    twins = TitleIndex(same)
+    assert twins.exact("doom") == 1
+    assert twins.exact("quake") == 3
+    assert twins.exact("d") is None
+    assert twins.exact("doom eternal") is None
+
+
 def test_skips_what_it_is_told_to_and_respects_the_limit() -> None:
     both = INDEX.search("counter strike", 6)
     assert INDEX.search("counter strike", 6, skip=frozenset({both[0]})) == both[1:]
