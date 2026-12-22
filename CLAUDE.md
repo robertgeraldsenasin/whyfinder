@@ -17,7 +17,7 @@ Spec: docs/spec/ (start with 00_VISION.md). Decisions: docs/decisions/. Plan: do
 - No `Co-Authored-By`, no "Generated with", no session links, no mention of Claude or AI tools in
   commits, PR titles or bodies, issues, review comments or code comments. Interactions stay in the chat.
 - In Claude sessions, GitHub GraphQL is blocked: use REST (`gh api repos/<owner>/<repo>/pulls --method POST --input pr.json`,
-  merge with `PUT /repos/<owner>/<repo>/pulls/<n>/merge` and `merge_method: squash`). Push with
+  merge with `PUT /repos/<owner>/<repo>/pulls/<n>/merge` and `merge_method: rebase`). Push with
   `git -c push.negotiate=true push`.
 
 ## Rules
@@ -35,8 +35,9 @@ Spec: docs/spec/ (start with 00_VISION.md). Decisions: docs/decisions/. Plan: do
 
 ## Workflow
 
-One issue → one branch (`feat/<issue>-<slug>`) → one PR citing requirement IDs (FR-xx) → CI green → squash merge.
-Conventional Commits. Milestone done = gates green on main + tagged release + CHANGELOG.
+One issue → one branch (`feat/<issue>-<slug>`) → one PR citing requirement IDs (FR-xx) → CI green → rebase merge.
+Small Conventional Commits, each passing `make verify` on its own, so every step shows on main. Keep a
+branch current by rebasing it on main (force-push with lease), never by merging main into it. Milestone done = gates green on main + tagged release + CHANGELOG.
 
 ## Definition of done
 
