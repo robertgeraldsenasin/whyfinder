@@ -102,7 +102,7 @@ function tagFor(phrase: string, vocabulary: Map<string, string>): string | null 
 const PRICE = /^(?:under|below|less than|cheaper than|max|up to|<)\s*\$?\s*(\d+(?:\.\d+)?)\s*(?:dollars|usd)?$/;
 const AFTER = /^(after|since|from)\s+((?:19|20)\d\d)$/;
 const BEFORE = /^(before|until|up to|through)\s+((?:19|20)\d\d)$/;
-const RANGE = /^((?:19|20)\d\d)\s*(?:-|to|–|—)\s*((?:19|20)\d\d)$/;
+const RANGE = /^(?:from\s+)?((?:19|20)\d\d)\s*(?:-|to|–|—)\s*((?:19|20)\d\d)$/;
 const DECADE = /^((?:19|20)\d)0s$/;
 const LIKE = /^(?:games?\s+)?(?:like|similar to)\s+(.+)$/;
 
