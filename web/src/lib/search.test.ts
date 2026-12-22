@@ -103,6 +103,21 @@ describe('finding a game by what people type', () => {
     expect(index.exact('dark souls')).toBeNull();
   });
 
+  it('gives the most played of games with the same words, and the first on a tie', () => {
+    const same = [
+      { id: 1, title: 'Doom', plays: 10 },
+      { id: 2, title: 'DOOM', plays: 30 },
+      { id: 3, title: 'Doom™', plays: 30 },
+      { id: 4, title: 'Quake', plays: 0 },
+      { id: 5, title: 'QUAKE', plays: 0 },
+    ] as unknown as SliceGame[];
+    const twins = new TitleIndex(same);
+    expect(twins.exact('doom')).toBe(1);
+    expect(twins.exact('quake')).toBe(3);
+    expect(twins.exact('d')).toBeNull();
+    expect(twins.exact('doom eternal')).toBeNull();
+  });
+
   it('is built once per list of games', () => {
     expect(titleIndex(games)).toBe(titleIndex(games));
   });

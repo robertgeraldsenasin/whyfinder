@@ -94,6 +94,12 @@ class TitleIndex:
                         forms.append(form)
             entries.append(_Entry(tuple(words), " ".join(words), tuple(forms)))
         self.entries = entries
+        # A title's words -> its most played game (the first on a tie), for exact lookups.
+        self.by_words: dict[str, int] = {}
+        for i, e in enumerate(entries):
+            held = self.by_words.get(e.joined)
+            if held is None or (games[i].get("plays") or 0) > (games[held].get("plays") or 0):
+                self.by_words[e.joined] = i
 
     def tier(self, i: int, query: Sequence[str]) -> int | None:
         """How well game i answers a query: 0 (best) to 4, or None."""
@@ -167,15 +173,7 @@ class TitleIndex:
         """Is the phrase exactly a title, by its words? The most played such game."""
         if not long_enough(text):
             return None
-        q = " ".join(title_words(text))
-        best: int | None = None
-        for i, e in enumerate(self.entries):
-            if e.joined == q and (
-                best is None
-                or (self.games[i].get("plays") or 0) > (self.games[best].get("plays") or 0)
-            ):
-                best = i
-        return best
+        return self.by_words.get(" ".join(title_words(text)))
 
 
 _INDEXES: OrderedDict[int, tuple[Sequence[dict[str, Any]], TitleIndex]] = OrderedDict()
