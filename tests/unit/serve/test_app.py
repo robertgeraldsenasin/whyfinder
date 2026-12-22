@@ -142,9 +142,17 @@ def test_explain_refuses_unknown_and_liked_games(client: TestClient, liked: list
 
 
 def test_a_taste_the_catalogue_does_not_know_is_not_found(client: TestClient) -> None:
-    is_problem(client.post("/recommend", json={"liked_game_ids": ["999999999"]}), 404)
-    is_problem(client.post("/recommend", json={"query": "zzzyzzx"}), 404)
-    is_problem(client.post("/recommend", json={"query": None}), 404)
+    unknown = is_problem(client.post("/recommend", json={"liked_game_ids": ["999999999"]}), 404)
+    assert unknown["detail"] == "none of these games is in the catalogue this model serves"
+    # A description that names no game says so, and what it could not read, instead.
+    vague = is_problem(client.post("/recommend", json={"query": "zzzyzzx"}), 404)
+    assert vague["detail"].startswith("the description names no game this model serves")
+    assert "could not read: zzzyzzx" in vague["detail"]
+    filters_only = is_problem(client.post("/recommend", json={"query": "free, after 2015"}), 404)
+    assert "could not read" not in filters_only["detail"]
+    assert "liked_game_ids" in filters_only["detail"]
+    nothing = is_problem(client.post("/recommend", json={"query": None}), 404)
+    assert nothing["detail"].startswith("no liked games")
 
 
 @pytest.mark.parametrize(
