@@ -3,7 +3,7 @@
 Clauses are separated by commas, semicolons, "and" or "with" (a title containing one stays whole):
 "like X", "similar to X" or a bare exact title become anchors; any tag of the catalogue (and a few
 synonyms) becomes a tag filter; "under $20", "free", "after 2012", "since 2012", "before 2010",
-"until 2010", "2010 to 2014", "2010s" and a bare year set price and year. A
+"until 2010", "2010 to 2014", "from 2010 to 2014", "2010s" and a bare year set price and year. A
 clause that says nothing as a whole is read as a run of such pieces ("like portal 2 under $20",
 "portal 2 co-op"), with filler words such as "or" and "but" between them. Everything else is
 returned as unresolved.
@@ -39,7 +39,7 @@ PRICE = re.compile(
 )
 AFTER = re.compile(r"^(after|since|from)\s+((?:19|20)\d\d)$")
 BEFORE = re.compile(r"^(before|until|up to|through)\s+((?:19|20)\d\d)$")
-RANGE = re.compile(r"^((?:19|20)\d\d)\s*(?:-|to|–|—)\s*((?:19|20)\d\d)$")
+RANGE = re.compile(r"^(?:from\s+)?((?:19|20)\d\d)\s*(?:-|to|–|—)\s*((?:19|20)\d\d)$")
 DECADE = re.compile(r"^((?:19|20)\d)0s$")
 LIKE = re.compile(r"^(?:games?\s+)?(?:like|similar to)\s+(.+)$")
 SPLIT = re.compile(r"(,|;|\band\b|\bwith\b)", re.IGNORECASE)
