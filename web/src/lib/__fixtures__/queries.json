@@ -193,6 +193,164 @@
       "unresolved": [
         "x"
       ]
+    },
+    {
+      "text": "like portal 2 under $20",
+      "anchors": [
+        "Portal 2"
+      ],
+      "tags": [],
+      "max_price": 20.0,
+      "year_min": null,
+      "year_max": null,
+      "unresolved": []
+    },
+    {
+      "text": "games like portal 2 under $20",
+      "anchors": [
+        "Portal 2"
+      ],
+      "tags": [],
+      "max_price": 20.0,
+      "year_min": null,
+      "year_max": null,
+      "unresolved": []
+    },
+    {
+      "text": "co-op like portal 2 after 2015",
+      "anchors": [
+        "Portal 2"
+      ],
+      "tags": [
+        "Co-op"
+      ],
+      "max_price": null,
+      "year_min": 2016,
+      "year_max": null,
+      "unresolved": []
+    },
+    {
+      "text": "portal 2 co-op",
+      "anchors": [
+        "Portal 2"
+      ],
+      "tags": [
+        "Co-op"
+      ],
+      "max_price": null,
+      "year_min": null,
+      "year_max": null,
+      "unresolved": []
+    },
+    {
+      "text": "like portal 2 or terraria",
+      "anchors": [
+        "Portal 2",
+        "Terraria"
+      ],
+      "tags": [],
+      "max_price": null,
+      "year_min": null,
+      "year_max": null,
+      "unresolved": []
+    },
+    {
+      "text": "like Portal 2 but free",
+      "anchors": [
+        "Portal 2"
+      ],
+      "tags": [],
+      "max_price": 0.0,
+      "year_min": null,
+      "year_max": null,
+      "unresolved": []
+    },
+    {
+      "text": "something like terraria under 10 dollars",
+      "anchors": [
+        "Terraria"
+      ],
+      "tags": [],
+      "max_price": 10.0,
+      "year_min": null,
+      "year_max": null,
+      "unresolved": []
+    },
+    {
+      "text": "cozy co-op games under $20",
+      "anchors": [],
+      "tags": [
+        "Cozy",
+        "Co-op"
+      ],
+      "max_price": 20.0,
+      "year_min": null,
+      "year_max": null,
+      "unresolved": []
+    },
+    {
+      "text": "free games",
+      "anchors": [],
+      "tags": [],
+      "max_price": 0.0,
+      "year_min": null,
+      "year_max": null,
+      "unresolved": []
+    },
+    {
+      "text": "blorp portal 2",
+      "anchors": [],
+      "tags": [],
+      "max_price": null,
+      "year_min": null,
+      "year_max": null,
+      "unresolved": [
+        "blorp portal 2"
+      ]
+    },
+    {
+      "text": "or",
+      "anchors": [],
+      "tags": [],
+      "max_price": null,
+      "year_min": null,
+      "year_max": null,
+      "unresolved": [
+        "or"
+      ]
+    },
+    {
+      "text": "games or something",
+      "anchors": [],
+      "tags": [],
+      "max_price": null,
+      "year_min": null,
+      "year_max": null,
+      "unresolved": [
+        "games or something"
+      ]
+    },
+    {
+      "text": "roguelike horror",
+      "anchors": [],
+      "tags": [],
+      "max_price": null,
+      "year_min": null,
+      "year_max": null,
+      "unresolved": [
+        "roguelike horror"
+      ]
+    },
+    {
+      "text": "co-op action",
+      "anchors": [],
+      "tags": [],
+      "max_price": null,
+      "year_min": null,
+      "year_max": null,
+      "unresolved": [
+        "co-op action"
+      ]
     }
   ]
 }
