@@ -305,6 +305,18 @@ def create_app(
         detail = "the request does not match the schema"
         return problem(422, "Invalid request", detail, errors=errors)
 
+    def no_taste(ids: list[int], query: str | None, unresolved: list[str]) -> str:
+        """Why there is no history to recommend from, in words that say what to send instead."""
+        if ids:
+            return "none of these games is in the catalogue this model serves"
+        if query:
+            unread = f" (could not read: {'; '.join(unresolved)})" if unresolved else ""
+            return (
+                f"the description names no game this model serves{unread}: name one, as in "
+                '"like Portal 2", or send liked_game_ids'
+            )
+        return "no liked games: send liked_game_ids, or a query that names a game"
+
     def taste(body: s.Liked) -> tuple[History, list[str], list[str], Filters]:
         ids = [int(g) for g in body.liked_game_ids]
         unresolved: list[str] = []
@@ -320,7 +332,7 @@ def create_app(
             year_max = q.year_max if q.year_max is not None else year_max
         history, unknown = model.history(ids)
         if not history:
-            raise HTTPException(404, "none of these games is in the catalogue this model serves")
+            raise HTTPException(404, no_taste(ids, body.query, unresolved))
         filters = Filters(tuple(tags), max_price, year_min, year_max)
         return history, [str(u) for u in unknown], unresolved, filters
 
