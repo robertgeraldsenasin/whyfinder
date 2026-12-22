@@ -183,9 +183,12 @@
     border-radius: 0;
     padding: 12px 10px 10px 0;
     outline: none;
+    /* A placeholder longer than a small phone's box ends in "…", not mid-word. */
+    text-overflow: ellipsis;
   }
   input::placeholder {
     color: var(--on-bone-muted);
+    text-overflow: ellipsis;
   }
   .ask {
     flex: none;
