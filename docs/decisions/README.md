@@ -30,5 +30,6 @@ Architecture decision records in the Hasik format (context, options, decision, c
 | [0024](ADR-0024-sky-and-hand.md) | Sky and hand, organised: art cards, a band of sky, a sheet, and a light theme | Accepted |
 | [0025](ADR-0025-quality-of-life.md) | Quality of life: memory, sharing, forgiving search, feedback on picks | Accepted |
 | [0026](ADR-0026-failing-well.md) | Failing well: retries, notes instead of a blank page, one search for site and API | Accepted |
+| [0027](ADR-0027-silver-observatory.md) | The silver observatory: an engraved sky, silver ornament, and dramatic effects you can turn off | Accepted |
 
 New ADR: copy [ADR-template.md](ADR-template.md), take the next number, open a PR labelled `type:docs`.
