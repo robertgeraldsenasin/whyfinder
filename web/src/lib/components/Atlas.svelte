@@ -14,6 +14,7 @@
   import * as sfx from '../sfx';
   import { settings } from '../settings.svelte';
   import { PIPS, rankLabel, suitOf } from '../cards';
+  import { buildRete, drawChartFrame, drawRete } from '../observatory';
   import { colorAt } from '../sky';
   import { app, type Scene } from '../state.svelte';
 
@@ -137,6 +138,16 @@
   // Star tints for the resting sky: lavender, bone, blush, rose.
   const NEUTRAL = ['#e2dcff', '#f7efe6', '#ffe1ea', '#ffc9d6'];
 
+  // ---------- the silver observatory (ADR-0027) ----------
+  /** The rete behind the stars sits a little turned, as if set for an hour. */
+  const RETE_REST = -0.26;
+  let rete: HTMLCanvasElement | null = null;
+  let engravedFont = 'serif';
+  let stageFound = false;
+  function buildReteCanvas(): void {
+    rete = buildRete(Math.max(width, height) * 1.1, dpr, engravedFont);
+  }
+
   // ---------- background ----------
   let nebula: HTMLCanvasElement | null = null;
   function buildNebula(): void {
@@ -211,6 +222,7 @@
     const r = el?.getBoundingClientRect();
     const found = !!r && r.width > 40 && r.height > 40;
     stage = found ? { x: r.left, y: r.top, w: r.width, h: r.height } : { x: 0, y: 0, w: width, h: height };
+    stageFound = found;
     headerBottom = Math.max(0, document.querySelector('header')?.getBoundingClientRect().bottom ?? 0);
     frameWindow(found ? el : null);
   }
@@ -594,7 +606,12 @@
     opts: { force?: boolean; display?: boolean; poster?: boolean; size?: number; alpha?: number } = {},
   ): void {
     const size = opts.size ?? 12.5;
-    ctx.font = opts.poster ? `400 ${size}px ${posterFont}` : opts.display ? `400 ${size}px ${displayFont}` : `600 ${size}px ${bodyFont}`;
+    // Names on the chart are in the engraver's italic, as on a star atlas; a little larger, since it runs small.
+    ctx.font = opts.poster
+      ? `400 ${size}px ${posterFont}`
+      : opts.display
+        ? `400 ${size}px ${displayFont}`
+        : `italic 400 ${Math.round(size * 1.16 * 10) / 10}px ${engravedFont}`;
     const t = text.length > 38 ? `${text.slice(0, 36)}…` : text;
     const w = ctx.measureText(t).width;
     const box: Box = [x - w / 2 - 4, y - size, x + w / 2 + 4, y + 4];
@@ -619,6 +636,14 @@
       const ox = -(cam.x - 0.5) * 90 - width * 0.125 + (still ? 0 : (pointer.x - width / 2) * -0.006);
       const oy = -(cam.y - 0.5) * 90 - height * 0.125 + (still ? 0 : (pointer.y - height / 2) * -0.006);
       ctx.drawImage(nebula, ox + shake.x * 0.3, oy + shake.y * 0.3);
+    }
+    // The rete, behind every star: it leans a little with the camera.
+    if (rete) {
+      const title = app.view === 'discover' && app.scene.history.length === 0;
+      const across = Math.min(1500, Math.max(stage.w, stage.h) * 1.3) * (1 + (cam.zoom - 1) * 0.05);
+      const cx = stage.x + stage.w / 2 - (cam.x - 0.5) * 140 + shake.x * 0.3;
+      const cy = stage.y + stage.h / 2 - (cam.y - 0.5) * 140 + shake.y * 0.3;
+      drawRete(ctx, rete, cx, cy, across, RETE_REST, title ? 0.3 : 0.22);
     }
     // The title screen is a stage: one soft spotlight from above, swaying a little.
     if (app.view === 'discover' && app.scene.history.length === 0) {
@@ -1158,6 +1183,20 @@
     }
 
     ctx.restore();
+
+    // The chart's frame over the stage: its marks belong to the map.
+    // Not on the title screen: there the stage is the whole poster, and its words reach the edges.
+    if (stageFound && app.view === 'discover' && app.scene.history.length > 0) {
+      const k = scale();
+      drawChartFrame(ctx, {
+        stage,
+        left: cam.x - stage.w / 2 / k,
+        right: cam.x + stage.w / 2 / k,
+        top: cam.y - stage.h / 2 / k,
+        bottom: cam.y + stage.h / 2 / k,
+        font: engravedFont,
+      });
+    }
     drawFlashes(time);
 
     // Keep keyboard markers and the inspect card on their stars.
@@ -1363,6 +1402,7 @@
       c.style.height = `${height}px`;
     }
     buildNebula();
+    buildReteCanvas();
     measureStage();
     // A new window shape (a phone turned, a window resized): fit again unless the user is exploring;
     // turning a phone always fits again, since what was on screen no longer fits the band.
@@ -1658,7 +1698,15 @@
     bodyFont = fonts.getPropertyValue('--font-body') || bodyFont;
     displayFont = fonts.getPropertyValue('--font-display') || displayFont;
     posterFont = fonts.getPropertyValue('--font-poster') || posterFont;
+    engravedFont = fonts.getPropertyValue('--font-engraved') || engravedFont;
     resize();
+    // The rete's hours are cut in the engraver's face: cut it again once that face has arrived.
+    void Promise.all([document.fonts?.load(`400 20px ${engravedFont}`), document.fonts?.load(`italic 400 12px ${engravedFont}`)])
+      .then(() => {
+        buildReteCanvas();
+        wake();
+      })
+      .catch(() => undefined);
     // The page changed size. A phone's first paint can be wider than its screen for a moment (a
     // wordmark before its font arrives) and then narrow without a resize event: follow it, or the sky
     // stays sized, framed and clipped for a window that is gone.

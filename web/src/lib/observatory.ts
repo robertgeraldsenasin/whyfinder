@@ -147,7 +147,8 @@ export function drawChartFrame(ctx: Ctx, v: ChartView): void {
   const { stage } = v;
   if (stage.w < 120 || stage.h < 90 || !(v.right > v.left) || !(v.bottom > v.top)) return;
   const compact = stage.h < 260 || stage.w < 300;
-  const inset = compact ? 4 : 8;
+  // Clear of the rounded corners the band has by day.
+  const inset = compact ? 7 : 8;
   const band = compact ? 6 : 10;
   const x0 = stage.x + inset;
   const y0 = stage.y + inset;
@@ -209,8 +210,8 @@ export function drawChartFrame(ctx: Ctx, v: ChartView): void {
   }
 
   if (!compact) {
-    ctx.fillStyle = silver(0.62);
-    ctx.font = `italic 400 11px ${v.font}`;
+    ctx.fillStyle = silver(0.8);
+    ctx.font = `italic 400 12px ${v.font}`;
     ctx.textBaseline = 'top';
     ctx.textAlign = 'center';
     // Figures only where they have room: every hour, or every second, third, sixth.
@@ -237,7 +238,7 @@ export function drawChartFrame(ctx: Ctx, v: ChartView): void {
 }
 
 /** How long the dome takes to open, in ms. */
-export const IRIS_MS = 950;
+export const IRIS_MS = 1300;
 
 /**
  * The dome's iris over the stage, `u` of the way open (0 shut, 1 gone): night outside a growing
