@@ -93,6 +93,15 @@ h3::before {
   clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
 }
 
+/* ...and a silver rule runs on from the words, as under a heading on an engraved plate. */
+h3::after {
+  content: '';
+  flex: 1;
+  min-width: 0;
+  height: 1px;
+  background: linear-gradient(to right, var(--metal-dim), transparent);
+}
+
 a {
   color: var(--link);
   text-underline-offset: 3px;
@@ -145,6 +154,11 @@ select {
   border: var(--border);
   padding: var(--space-4) var(--space-5);
   box-shadow: var(--panel-shadow);
+}
+/* Silver plate (ADR-0027): the panel's border is an engraved double rule, notched at the corners.
+   border-image-width paints it over the padding's edge, so nothing moves. */
+.panel {
+  border-image: var(--plate) 18 / 18px;
 }
 .panel::before {
   content: '';
