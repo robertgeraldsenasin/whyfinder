@@ -1,6 +1,7 @@
 # Records the README's demo GIF from the real build in a real browser (Steam art included), and
 # prints it so it can be committed to docs/design/demo.gif. On demand, or when the script changes.
-# It serves the catalogue the live site serves; 10 fps, 800 px and 64 colours keep the GIF near 6 MB.
+# It serves the catalogue the live site serves. The sky never holds still (the stars twinkle, the
+# rete turns), so little repeats between frames: 8 fps, 720 px and 48 colours keep the GIF near 6 MB.
 name: demo-gif
 
 on:
@@ -47,7 +48,7 @@ jobs:
           video=$(find test-results -name '*.webm' | head -1)
           start=$(cat test-results/gif-start.txt)
           ffmpeg -y -loglevel error -ss "$start" -i "$video" \
-            -vf "fps=10,scale=800:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=64:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
+            -vf "fps=8,scale=720:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=48:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \
             -loop 0 demo.gif
           ls -la demo.gif
           echo "GIF-BEGIN"
