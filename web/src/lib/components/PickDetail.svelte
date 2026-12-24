@@ -296,6 +296,38 @@
     border-radius: 8px;
     pointer-events: none;
   }
+  /* Dramatic effects (ADR-0027): the dealt card catches the light once as it turns over, and
+     again under the pointer. Off, there is no sheen at all. */
+  :global(:root[data-drama='on']) .face::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(105deg, transparent 43%, rgb(255 255 255 / 0.5) 50%, transparent 57%) no-repeat;
+    background-size: 260% 100%;
+    background-position: 130% 0;
+    animation: sheen 1100ms var(--ease-out) 380ms 1 both;
+  }
+  :global(:root[data-drama='on']) .face:hover::after {
+    animation: sheen-again 1100ms var(--ease-out) 1 both;
+  }
+  @keyframes sheen {
+    from {
+      background-position: 130% 0;
+    }
+    to {
+      background-position: -30% 0;
+    }
+  }
+  @keyframes sheen-again {
+    from {
+      background-position: 130% 0;
+    }
+    to {
+      background-position: -30% 0;
+    }
+  }
   .idx {
     position: absolute;
     z-index: 2;
