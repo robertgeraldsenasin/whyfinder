@@ -5,6 +5,14 @@ and [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- The silver observatory (ADR-0027, #151, FR-29):
+  - Behind the stars, a silver rete: an astrolabe's limb with its 24 hours, the tropics, the ecliptic and two bands of guilloché.
+  - On the stage, a chart's frame whose graduations belong to the map: they slide as you pan and divide finer as you zoom, with hours in Roman numerals and degrees.
+  - Silver plate borders on panels, silver rules under section labels, and names on the chart in an engraver's italic (IM Fell English).
+  - Dramatic effects behind one switch, in the top bar and in Settings: the rete turns, the dome's iris opens on each deal, a comet passes now and then, and the dealt card catches the light. On by default, remembered, and off while the device asks for reduced motion.
+
 ### Fixed
 
 - Descriptions without commas are understood, on the site and in the API: "like portal 2 under $20", "co-op like portal 2 after 2015", "portal 2 co-op", "like portal 2 or terraria" and "like Portal 2 but free" each read as games, tags, a price and years instead of being left unresolved as a whole. A run of tags alone ("roguelike horror") stays as words for the ask box to weigh, and "from 2015 to 2020" reads as a range (#135).
