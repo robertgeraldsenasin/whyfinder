@@ -14,7 +14,7 @@
   import * as sfx from '../sfx';
   import { settings } from '../settings.svelte';
   import { PIPS, rankLabel, suitOf } from '../cards';
-  import { buildRete, drawChartFrame, drawRete } from '../observatory';
+  import { buildRete, comet as newComet, type Comet, cometDue, drawChartFrame, drawComet, drawIris, drawRete, IRIS_MS } from '../observatory';
   import { colorAt } from '../sky';
   import { app, type Scene } from '../state.svelte';
 
@@ -139,11 +139,15 @@
   const NEUTRAL = ['#e2dcff', '#f7efe6', '#ffe1ea', '#ffc9d6'];
 
   // ---------- the silver observatory (ADR-0027) ----------
-  /** The rete behind the stars sits a little turned, as if set for an hour. */
+  /** The rete behind the stars: one turn in seven minutes with dramatic effects on, at rest without. */
+  const RETE_TURN = (Math.PI * 2) / 420;
   const RETE_REST = -0.26;
   let rete: HTMLCanvasElement | null = null;
   let engravedFont = 'serif';
   let stageFound = false;
+  let irisStart = -Infinity;
+  let passing: Comet | null = null;
+  let nextCometAt = 0;
   function buildReteCanvas(): void {
     rete = buildRete(Math.max(width, height) * 1.1, dpr, engravedFont);
   }
@@ -439,6 +443,7 @@
   }
 
   function startFall(scene: Scene, now: number): void {
+    irisStart = now;
     const n = scene.picks.length;
     falls = [];
     let t = now + 420;
@@ -637,13 +642,14 @@
       const oy = -(cam.y - 0.5) * 90 - height * 0.125 + (still ? 0 : (pointer.y - height / 2) * -0.006);
       ctx.drawImage(nebula, ox + shake.x * 0.3, oy + shake.y * 0.3);
     }
-    // The rete, behind every star: it leans a little with the camera.
+    // The rete, behind every star: it leans a little with the camera, and turns if effects are on.
     if (rete) {
       const title = app.view === 'discover' && app.scene.history.length === 0;
       const across = Math.min(1500, Math.max(stage.w, stage.h) * 1.3) * (1 + (cam.zoom - 1) * 0.05);
+      const turn = settings.grand && !still ? (time / 1000) * RETE_TURN : RETE_REST;
       const cx = stage.x + stage.w / 2 - (cam.x - 0.5) * 140 + shake.x * 0.3;
       const cy = stage.y + stage.h / 2 - (cam.y - 0.5) * 140 + shake.y * 0.3;
-      drawRete(ctx, rete, cx, cy, across, RETE_REST, title ? 0.3 : 0.22);
+      drawRete(ctx, rete, cx, cy, across, turn, title ? 0.3 : 0.22);
     }
     // The title screen is a stage: one soft spotlight from above, swaying a little.
     if (app.view === 'discover' && app.scene.history.length === 0) {
@@ -1184,7 +1190,16 @@
 
     ctx.restore();
 
-    // The chart's frame over the stage: its marks belong to the map.
+    // The observatory's glass over the stage: a comet now and then and the dome's iris on a deal,
+    // if effects are on; and the chart's frame, whose marks belong to the map.
+    if (settings.grand && !still && stageFound) {
+      if (passing && !drawComet(ctx, passing, stage, time)) passing = null;
+      if (!passing && time >= nextCometAt) {
+        if (nextCometAt > 0 && falls.length === 0) passing = newComet(time, stage, Math.random(), Math.random(), Math.random());
+        nextCometAt = cometDue(time, Math.random());
+      }
+      drawIris(ctx, stage, (time - irisStart) / IRIS_MS);
+    } else passing = null;
     // Not on the title screen: there the stage is the whole poster, and its words reach the edges.
     if (stageFound && app.view === 'discover' && app.scene.history.length > 0) {
       const k = scale();
@@ -1361,6 +1376,8 @@
       bursts.length > 0 ||
       time - shakeStart < 600 ||
       (ripple !== null && time - ripple.t0 < 4200) ||
+      passing !== null ||
+      time - irisStart < IRIS_MS ||
       time - drawStart < 750
     );
   }
