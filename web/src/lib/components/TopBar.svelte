@@ -20,6 +20,11 @@
     else app.go(view);
   }
 
+  function toggleDrama(): void {
+    settings.drama = !settings.drama;
+    settings.save();
+  }
+
   function toggleSound(): void {
     settings.sound = !settings.sound;
     settings.save();
@@ -47,6 +52,23 @@
     {/each}
   </nav>
   <div class="tools">
+    <button
+      class="icon"
+      onclick={toggleDrama}
+      aria-pressed={settings.drama}
+      aria-label="Dramatic effects"
+      title={settings.deviceStill ? 'Dramatic effects stay off while your device asks for reduced motion' : settings.drama ? 'Dramatic effects are on' : 'Dramatic effects are off'}
+    >
+      <!-- A comet when on; the same star at rest when off. -->
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path class="speaker" d="M16.5 3.5 Q16.5 7.5 20.5 7.5 Q16.5 7.5 16.5 11.5 Q16.5 7.5 12.5 7.5 Q16.5 7.5 16.5 3.5 Z" />
+        {#if settings.drama}
+          <path class="wave" d="M12.5 11.5 L4 20 M9.5 9.5 L4.5 14.5 M14.5 14.5 L9.5 19.5" />
+        {:else}
+          <path class="wave" d="M5 19 H13" />
+        {/if}
+      </svg>
+    </button>
     <button class="icon" onclick={toggleSound} aria-pressed={settings.sound} aria-label="Sound effects">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path class="speaker" d="M4 9.5 H7.5 L12 5.5 V18.5 L7.5 14.5 H4 Z" />
