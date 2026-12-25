@@ -96,7 +96,8 @@ def layout(S: np.ndarray, *, neighbors: int, iterations: int) -> np.ndarray:
     """
     n = S.shape[0]
     if n < 3:
-        return np.tile([0.5, 0.5], (n, 1)) + np.arange(n)[:, None] * [0.1, 0.0]
+        few: np.ndarray = np.tile([0.5, 0.5], (n, 1)) + np.arange(n)[:, None] * [0.1, 0.0]
+        return few
     degree = np.maximum(S.sum(axis=1), 1e-12)
     norm = S / np.sqrt(np.outer(degree, degree))
     _, vectors = np.linalg.eigh(norm)
