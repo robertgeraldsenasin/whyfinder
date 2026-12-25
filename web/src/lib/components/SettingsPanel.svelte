@@ -71,8 +71,9 @@
       <span>Dramatic effects</span>
     </label>
     <p class="help">
-      The rete turns behind the stars, the dome opens on each deal, a comet passes now and then, and dealt cards catch the light. Off, the page
-      holds still and loses nothing. They stay off while your device asks for reduced motion.
+      The silver star plate turns behind the sky, a dome opens on each deal, a comet passes now and then, dealt cards catch the light, and
+      the chart's cross-wires glide from pick to pick. Off, the page holds still and loses nothing. They stay off while your device asks for
+      reduced motion.
     </p>
   </fieldset>
 
