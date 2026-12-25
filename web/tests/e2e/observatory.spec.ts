@@ -104,6 +104,15 @@ test('the stage carries the chart frame once a hand is dealt, and the title scre
   await expect.poll(() => ruleContrast(page), { timeout: 10_000 }).toBeGreaterThan(25);
 });
 
+test('Under the hood carries the chart frame on its sky too', async ({ page }) => {
+  await ready(page);
+  await drama(page).click();
+  await deal(page);
+  await page.getByRole('link', { name: 'Under the hood' }).click();
+  await expect(page.locator('[data-stage]')).toBeVisible();
+  await expect.poll(() => ruleContrast(page), { timeout: 10_000 }).toBeGreaterThan(25);
+});
+
 test('no accessibility violations with effects on or off, by day or by night', async ({ page }) => {
   await ready(page);
   await deal(page);

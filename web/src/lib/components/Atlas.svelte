@@ -1200,8 +1200,9 @@
       }
       drawIris(ctx, stage, (time - irisStart) / IRIS_MS);
     } else passing = null;
-    // Not on the title screen: there the stage is the whole poster, and its words reach the edges.
-    if (stageFound && app.view === 'discover' && app.scene.history.length > 0) {
+    // Wherever there is a stage, but not on the title screen: there the stage is the whole poster,
+    // and its words reach the edges.
+    if (stageFound && (app.view !== 'discover' || app.scene.history.length > 0)) {
       const k = scale();
       drawChartFrame(ctx, {
         stage,
