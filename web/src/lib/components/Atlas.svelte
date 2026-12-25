@@ -14,7 +14,19 @@
   import * as sfx from '../sfx';
   import { settings } from '../settings.svelte';
   import { PIPS, rankLabel, suitOf } from '../cards';
-  import { buildRete, comet as newComet, type Comet, cometDue, drawChartFrame, drawComet, drawIris, drawRete, IRIS_MS } from '../observatory';
+  import {
+    buildRete,
+    comet as newComet,
+    type Comet,
+    cometDue,
+    drawChartFrame,
+    drawComet,
+    drawCrossWires,
+    drawIris,
+    drawRete,
+    glide,
+    IRIS_MS,
+  } from '../observatory';
   import { colorAt } from '../sky';
   import { app, type Scene } from '../state.svelte';
 
@@ -148,6 +160,11 @@
   let irisStart = -Infinity;
   let passing: Comet | null = null;
   let nextCometAt = 0;
+  /** The chart's cross-wires: which pick they read, how far they still are from it, and where
+   * and when they were last drawn. */
+  let wiresFor: number | null = null;
+  let wiresOff = { x: 0, y: 0 };
+  let wiresLast: { x: number; y: number; t: number } | null = null;
   function buildReteCanvas(): void {
     rete = buildRete(Math.max(width, height) * 1.1, dpr, engravedFont);
   }
@@ -1212,6 +1229,25 @@
         bottom: cam.y + stage.h / 2 / k,
         font: engravedFont,
       });
+      // The chart reads the chosen pick: cross-wires through it, locked to it as the camera moves.
+      // With effects on they glide over from the pick they read before.
+      const chosen = app.scene.selected;
+      if (chosen !== null && games[chosen] && !hidden.has(chosen)) {
+        const [tx, ty] = toScreen(games[chosen].x, games[chosen].y);
+        const grand = settings.grand && !still;
+        if (chosen !== wiresFor) {
+          wiresOff = wiresLast && wiresFor !== null && grand ? { x: wiresLast.x - tx, y: wiresLast.y - ty } : { x: 0, y: 0 };
+          wiresFor = chosen;
+        }
+        const dt = wiresLast ? time - wiresLast.t : 0;
+        wiresOff = grand ? { x: glide(wiresOff.x, 0, dt), y: glide(wiresOff.y, 0, dt) } : { x: 0, y: 0 };
+        wiresLast = { x: tx + wiresOff.x, y: ty + wiresOff.y, t: time };
+        drawCrossWires(ctx, stage, wiresLast.x, wiresLast.y);
+      } else {
+        wiresFor = null;
+        wiresLast = null;
+        wiresOff = { x: 0, y: 0 };
+      }
     }
     drawFlashes(time);
 
@@ -1378,6 +1414,8 @@
       time - shakeStart < 600 ||
       (ripple !== null && time - ripple.t0 < 4200) ||
       passing !== null ||
+      wiresOff.x !== 0 ||
+      wiresOff.y !== 0 ||
       time - irisStart < IRIS_MS ||
       time - drawStart < 750
     );
