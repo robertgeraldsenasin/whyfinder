@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildRete, comet, cometDue, COMET_GAP, drawChartFrame, drawComet, drawIris, drawRete, drawReteArt, type ChartView } from './observatory';
+import { buildRete, comet, cometDue, COMET_GAP, drawChartFrame, drawComet, drawCrossWires, drawIris, drawRete, drawReteArt, glide, type ChartView } from './observatory';
 
 /** A canvas context that only writes down what it was asked to do. */
 function recorder() {
@@ -95,6 +95,61 @@ describe('the chart frame', () => {
     drawChartFrame(r.ctx, { ...whole, left: 1, right: 0 });
     drawChartFrame(r.ctx, { ...whole, top: Number.NaN });
     expect(r.calls).toHaveLength(0);
+  });
+});
+
+describe('the cross-wires', () => {
+  it('cross at the star with a pointer on each margin', () => {
+    const r = recorder();
+    drawCrossWires(r.ctx, stage, 400, 300);
+    expect(r.count('fill')).toBe(4);
+    expect(r.count('stroke')).toBe(1);
+    // Four wires, each stopping short of the star.
+    const wires = r.calls.filter((c) => c[0] === 'lineTo').slice(0, 4);
+    expect(wires.map((c) => [c[1], c[2]])).toEqual([
+      [400.5, 276],
+      [400.5, 532],
+      [376, 300.5],
+      [682, 300.5],
+    ]);
+    expect(r.count('save')).toBe(r.count('restore'));
+  });
+
+  it('are not drawn for a star off the plate, or on a stage too small', () => {
+    const r = recorder();
+    drawCrossWires(r.ctx, stage, 90, 300);
+    drawCrossWires(r.ctx, stage, 400, 40);
+    drawCrossWires(r.ctx, stage, Number.NaN, 300);
+    drawCrossWires(r.ctx, { x: 0, y: 0, w: 80, h: 60 }, 40, 30);
+    expect(r.calls).toHaveLength(0);
+  });
+
+  it('leave out a wire that would have no length', () => {
+    const r = recorder();
+    // Close under the top margin: no wire above the star, three others.
+    drawCrossWires(r.ctx, stage, 400, 80);
+    expect(r.calls.filter((c) => c[0] === 'moveTo' && c[1] === 400.5 && c[2] === 68)).toHaveLength(0);
+    expect(r.calls.filter((c) => c[0] === 'moveTo' && c[1] === 400.5)).toHaveLength(1);
+    expect(r.count('fill')).toBe(4);
+  });
+});
+
+describe('a glide', () => {
+  it('closes on its target and lands exactly', () => {
+    const once = glide(0, 100, 140);
+    expect(once).toBeGreaterThan(60);
+    expect(once).toBeLessThan(70);
+    let at = 0;
+    for (let i = 0; i < 200; i++) at = glide(at, 100, 16);
+    expect(at).toBe(100);
+  });
+
+  it('stays put for no time, and starts at the target when it has no start', () => {
+    expect(glide(12, 100, 0)).toBe(12);
+    expect(glide(12, 100, -5)).toBe(12);
+    expect(glide(Number.NaN, 100, 16)).toBe(100);
+    expect(glide(12, Number.NaN, 16)).toBe(12);
+    expect(glide(12, 100, 16, 0)).toBe(100);
   });
 });
 
