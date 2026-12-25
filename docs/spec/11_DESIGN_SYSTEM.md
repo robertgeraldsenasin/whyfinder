@@ -140,7 +140,9 @@ a crimson ribbon with forked ends sits beneath it: "Find your next game. Know wh
   belong to the map (hours of 24 across it, degrees from +90 to −90 down it). They slide as the
   camera pans and divide finer as it zooms; hours in Roman numerals along the top, degrees down
   the left. A band under 260 px tall gets rules and marks without figures; the title screen has
-  no frame.
+  no frame. Every other view with a stage has one. The chosen pick is read by cross-wires: faint
+  hairlines through it that stop short of the star, and a silver dart on each margin at its hour
+  and its degree, locked to the star as the camera moves.
 - **The rete** behind the stars: an astrolabe's limb with its 24 hours, the tropics, the ecliptic
   and two bands of guilloché, in silver at 22% (30% on the title screen).
 - **Cards:** bone, 12 px corners, an inner rule 6 px in, corner indices (rank over suit; the bottom
@@ -212,7 +214,7 @@ back out.
 | Reasons | lines draw in, then light travels from your game to the pick | appear; no particles |
 | Panels | rows are dealt in; the pick card turns over into place and its tier is stamped on | none |
 | The show (ADR-0024) | from Find until 2.6 s after the last card lands, the deal has the stage: on a phone the band takes the screen below the header; by day the night window opens to the whole page (600 ms) and closes after; Skip sits on the sky; then the hand is dealt in card by card and, on a phone, the Ace's card turns over in its sheet | no show: cards in place, the sheet opens |
-| Dramatic effects (ADR-0027), only with the setting on | the rete turns once in seven minutes; the dome's iris opens over the stage in 1.3 s as a hand is dealt; a comet crosses every 14 to 30 s while nothing falls; a band of light crosses the dealt card as it turns over and under the pointer | none of them; the rete rests |
+| Dramatic effects (ADR-0027), only with the setting on | the rete turns once in seven minutes; the dome's iris opens over the stage in 1.3 s as a hand is dealt; a comet crosses every 14 to 30 s while nothing falls; a band of light crosses the dealt card as it turns over and under the pointer; the cross-wires glide from the pick they read to the next | none of them; the rete rests and the cross-wires are simply on the pick |
 
 The loop runs at full rate only while something moves and idles at about 20 fps for the twinkle;
 it stops when the tab is hidden.

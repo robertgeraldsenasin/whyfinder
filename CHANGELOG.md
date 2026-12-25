@@ -11,6 +11,7 @@ and [Semantic Versioning](https://semver.org/).
   - Behind the stars, a silver rete: an astrolabe's limb with its 24 hours, the tropics, the ecliptic and two bands of guilloché.
   - On the stage, a chart's frame whose graduations belong to the map: they slide as you pan and divide finer as you zoom, with hours in Roman numerals and degrees.
   - Silver plate borders on panels, silver rules under section labels, and names on the chart in an engraver's italic (IM Fell English).
+  - The chart reads the pick you chose: cross-wires through it and a dart on each margin of the frame; Under the hood's sky is framed too (#157).
   - Dramatic effects behind one switch, in the top bar and in Settings: the rete turns, the dome's iris opens on each deal, a comet passes now and then, and the dealt card catches the light. On by default, remembered, and off while the device asks for reduced motion.
 
 ### Fixed

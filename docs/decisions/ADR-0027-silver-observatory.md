@@ -37,7 +37,8 @@ elements. A look at those sites, in December 2026, found:
    astrolabe's limb with its hours in Roman numerals, the tropics, the off-centre ecliptic, and two
    bands of guilloché. Over the stage is a chart's double-ruled frame whose graduations belong to
    the map: they slide when the camera pans and divide finer when it zooms, with hours along the
-   top and degrees down the side. The geometry is pure and tested (`web/src/lib/engrave.ts`); the
+   top and degrees down the side. The frame reads the chosen pick with cross-wires and a dart on
+   each margin (#157). The geometry is pure and tested (`web/src/lib/engrave.ts`); the
    drawing is in `web/src/lib/observatory.ts`.
 2. **Silver is the metal, crimson stays the accent.** `--metal` is silver at night and engraving
    ink on paper. It is used for rules, frames and ornament only, so "one accent per view" holds.
@@ -47,7 +48,8 @@ elements. A look at those sites, in December 2026, found:
 3. **Drama belongs to the visitor.** One setting, "Dramatic effects", in the top bar and in
    Settings, on by default and remembered in this browser. On: the rete turns once in seven
    minutes, the dome's iris opens over the stage on each deal, a comet crosses every 14 to 30
-   seconds while nothing is falling, and the dealt card catches the light. Off: the rete rests and
+   seconds while nothing is falling, the dealt card catches the light, and the cross-wires glide
+   from pick to pick. Off: the rete rests and
    none of these is drawn; the frame, the rete and the ornament stay, since they are not motion.
 4. **Reduced motion wins.** While the device asks for reduced motion the effects are off whatever
    the setting says, and the button says so. The page carries the state in effect as
