@@ -49,8 +49,9 @@ def build_features(train: pd.DataFrame, *, item_cap: int, alpha: float, eps: flo
 
     row_index = pd.Series(users["row"].to_numpy(), index=users["user"].to_numpy())
     col_index = pd.Series(kept["col"].to_numpy(), index=kept["game"].to_numpy())
-    r = row_index.loc[rows["user"].to_numpy()].to_numpy()
-    c = col_index.loc[rows["game"].to_numpy()].to_numpy()
+    # Row and column numbers are whole: say so, so no stub can read them as floats.
+    r = np.asarray(row_index.loc[rows["user"].to_numpy()], dtype=np.int64)
+    c = np.asarray(col_index.loc[rows["game"].to_numpy()], dtype=np.int64)
     values = confidence(rows["hours"].to_numpy(), alpha, eps)
     X = sp.csr_matrix((values, (r, c)), shape=(len(users), len(kept)), dtype=np.float64)
     X.sort_indices()

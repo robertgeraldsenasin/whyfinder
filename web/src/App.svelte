@@ -30,8 +30,8 @@
 
   onMount(() => {
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
-    app.reducedMotion = motion.matches;
-    motion.addEventListener('change', (e) => (app.reducedMotion = e.matches));
+    app.reducedMotion = settings.deviceStill = motion.matches;
+    motion.addEventListener('change', (e) => (app.reducedMotion = settings.deviceStill = e.matches));
     const light = matchMedia('(prefers-color-scheme: light)');
     settings.deviceLight = light.matches;
     light.addEventListener('change', (e) => (settings.deviceLight = e.matches));

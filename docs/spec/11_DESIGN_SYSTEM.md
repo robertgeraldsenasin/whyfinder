@@ -32,6 +32,8 @@ Tokens: [`docs/design/tokens.css`](../design/tokens.css). Logo: [`docs/design/lo
 | `--velvet` (`--surface`) | `#160B1B` | panels (97% opaque) |
 | `--raised` | `#241329` | hover, selected rows |
 | `--seam` (`--line`) | `#3A1E40` | borders, rules (non-text) |
+| `--silver` (`--metal` at night) | `#D6DBE8` | the observatory's metal (ADR-0027): the rete, the chart frame, plate rules and ornament; structure, never a second accent |
+| `--pewter` (`--metal` by day) | `#6B6577` | the same metal as engraving ink on paper |
 | `--bone` (`--text`) | `#F7EFE6` | body text, your stars, card faces, tickets, balloons |
 | `--ash` (`--muted`) | `#BCAAB9` | secondary text |
 | `--crimson` (`--pick`) | `#D1173A` | the pick, the primary action, hearts; never text on dark |
@@ -118,6 +120,7 @@ the suit's part carried. Picks kept for variety say so in words.
 | Interface | Josefin Sans 400–700 (and italic) | everything you read, sentence case |
 | Players | Comic Relief 400/700 | what players wrote, in speech balloons |
 | Code | JetBrains Mono 500 | equations and source paths only |
+| Engraved | IM Fell English 400 (and italic) | what is cut into the chart: star and cluster names in italic, the hours on the limb, the figures on the frame (ADR-0027) |
 
 Anton and Comic Relief are Latin subsets in `web/src/assets/fonts/` with their licences; the rest
 come from Fontsource. Scale: 13, 14.5, 16, 20, 27, 36 px; the wordmark is 132 px at most on the title
@@ -129,8 +132,19 @@ a crimson ribbon with forked ends sits beneath it: "Find your next game. Know wh
 
 ## Frames and shapes
 
-- **Panels:** square, velvet, a 1 px seam and a 56 px crimson rule on the top edge. Data panels get a
-  longer rule and a corner of crimson halftone.
+- **Panels:** square, velvet, a 56 px crimson rule on the top edge, and a silver plate's border
+  (ADR-0027): an engraved double rule, the inner one notched at each corner round a four-pointed
+  star, painted with `border-image` so no layout moves. Data panels get a longer rule and a corner
+  of crimson halftone. Section labels run on into a fading silver rule.
+- **The chart frame** on the stage: a double silver rule with graduations between the rules that
+  belong to the map (hours of 24 across it, degrees from +90 to −90 down it). They slide as the
+  camera pans and divide finer as it zooms; hours in Roman numerals along the top, degrees down
+  the left. A band under 260 px tall gets rules and marks without figures; the title screen has
+  no frame. Every other view with a stage has one. The chosen pick is read by cross-wires: faint
+  hairlines through it that stop short of the star, and a silver dart on each margin at its hour
+  and its degree, locked to the star as the camera moves.
+- **The rete** behind the stars: an astrolabe's limb with its 24 hours, the tropics, the ecliptic
+  and two bands of guilloché, in silver at 22% (30% on the title screen).
 - **Cards:** bone, 12 px corners, an inner rule 6 px in, corner indices (rank over suit; the bottom
   one turned upside down), and a hard 8 px shadow in the suit's colour. The pick card holds the Steam
   art as its picture with the closeness tier stamped across its corner.
@@ -170,6 +184,7 @@ a crimson ribbon with forked ends sits beneath it: "Find your next game. Know wh
 | Feedback chips | On the pick (ADR-0025): Save for later (pressed: crimson, filled mark), I've played it, Not for me; outlined, 36 px tall |
 | Filters panel | A native modal dialog: price and years as radio tiles, the 24 most common tags as toggles, a live count, Clear filters and Show my picks; a bottom sheet on phones |
 | Notes | One at a time at the foot of the screen: ink with a crimson edge, what happened and an action (Undo, Back to mine, Deal the new hand); six seconds, ten with an action, held while hovered or focused; read out politely |
+| Dramatic effects (ADR-0027) | One switch in the top bar (a comet when on, a star at rest when off; `aria-pressed`) and in Settings. On by default, remembered; off in effect under reduced motion, and the button's title says so. The page carries `<html data-drama>` |
 | Error notes | After loading, a failure is a note, never a blank page: what went wrong and "Try again" or "Ask again"; the last hand stays, marked out of date. Only a load that fails replaces the page |
 | Out-of-date hand | A crimson-edged note above the hand: "Your sky has changed since this hand was dealt. Deal the new hand" |
 | Pick card | Previous and next with "Pick N of 10"; a bone card face: indices, Steam art (fallback plate), stamped tier, title, studio, year, price; then View on Steam; closeness scale; which suit and how much it carried; Because you love (exact shares, crimson co-play and violet graph parts); Players who also played X say (balloons); Other players say; Both communities talk about; What would change it; How it connects to your games |
@@ -199,6 +214,7 @@ back out.
 | Reasons | lines draw in, then light travels from your game to the pick | appear; no particles |
 | Panels | rows are dealt in; the pick card turns over into place and its tier is stamped on | none |
 | The show (ADR-0024) | from Find until 2.6 s after the last card lands, the deal has the stage: on a phone the band takes the screen below the header; by day the night window opens to the whole page (600 ms) and closes after; Skip sits on the sky; then the hand is dealt in card by card and, on a phone, the Ace's card turns over in its sheet | no show: cards in place, the sheet opens |
+| Dramatic effects (ADR-0027), only with the setting on | the rete turns once in seven minutes; the dome's iris opens over the stage in 1.3 s as a hand is dealt; a comet crosses every 14 to 30 s while nothing falls; a band of light crosses the dealt card as it turns over and under the pointer; the cross-wires glide from the pick they read to the next | none of them; the rete rests and the cross-wires are simply on the pick |
 
 The loop runs at full rate only while something moves and idles at about 20 fps for the twinkle;
 it stops when the tab is hidden.
@@ -218,7 +234,9 @@ click or key; mute and volume are remembered.
 - Colour never carries meaning alone: tiers and suits are named, negative contributions have a minus sign.
 - The deal can be skipped with Esc, Space, Enter, a click or the Skip button on the sky.
 - Target: axe 0 violations on every view, the settings dialog and the open pick sheet, in both
-  themes (NFR-09, FR-22).
+  themes (NFR-09, FR-22), with dramatic effects on and off (FR-29).
+- The rete, the chart frame and the plate rules are decoration: drawn on the canvas or as borders,
+  never read out, and never the only carrier of meaning.
 - The tabs are a tablist with arrow keys; the sheet is a labelled, non-modal dialog that returns focus.
 
 ## Logo

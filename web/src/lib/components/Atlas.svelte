@@ -14,6 +14,19 @@
   import * as sfx from '../sfx';
   import { settings } from '../settings.svelte';
   import { PIPS, rankLabel, suitOf } from '../cards';
+  import {
+    buildRete,
+    comet as newComet,
+    type Comet,
+    cometDue,
+    drawChartFrame,
+    drawComet,
+    drawCrossWires,
+    drawIris,
+    drawRete,
+    glide,
+    IRIS_MS,
+  } from '../observatory';
   import { colorAt } from '../sky';
   import { app, type Scene } from '../state.svelte';
 
@@ -137,6 +150,25 @@
   // Star tints for the resting sky: lavender, bone, blush, rose.
   const NEUTRAL = ['#e2dcff', '#f7efe6', '#ffe1ea', '#ffc9d6'];
 
+  // ---------- the silver observatory (ADR-0027) ----------
+  /** The rete behind the stars: one turn in seven minutes with dramatic effects on, at rest without. */
+  const RETE_TURN = (Math.PI * 2) / 420;
+  const RETE_REST = -0.26;
+  let rete: HTMLCanvasElement | null = null;
+  let engravedFont = 'serif';
+  let stageFound = false;
+  let irisStart = -Infinity;
+  let passing: Comet | null = null;
+  let nextCometAt = 0;
+  /** The chart's cross-wires: which pick they read, how far they still are from it, and where
+   * and when they were last drawn. */
+  let wiresFor: number | null = null;
+  let wiresOff = { x: 0, y: 0 };
+  let wiresLast: { x: number; y: number; t: number } | null = null;
+  function buildReteCanvas(): void {
+    rete = buildRete(Math.max(width, height) * 1.1, dpr, engravedFont);
+  }
+
   // ---------- background ----------
   let nebula: HTMLCanvasElement | null = null;
   function buildNebula(): void {
@@ -211,6 +243,7 @@
     const r = el?.getBoundingClientRect();
     const found = !!r && r.width > 40 && r.height > 40;
     stage = found ? { x: r.left, y: r.top, w: r.width, h: r.height } : { x: 0, y: 0, w: width, h: height };
+    stageFound = found;
     headerBottom = Math.max(0, document.querySelector('header')?.getBoundingClientRect().bottom ?? 0);
     frameWindow(found ? el : null);
   }
@@ -427,6 +460,7 @@
   }
 
   function startFall(scene: Scene, now: number): void {
+    irisStart = now;
     const n = scene.picks.length;
     falls = [];
     let t = now + 420;
@@ -594,7 +628,12 @@
     opts: { force?: boolean; display?: boolean; poster?: boolean; size?: number; alpha?: number } = {},
   ): void {
     const size = opts.size ?? 12.5;
-    ctx.font = opts.poster ? `400 ${size}px ${posterFont}` : opts.display ? `400 ${size}px ${displayFont}` : `600 ${size}px ${bodyFont}`;
+    // Names on the chart are in the engraver's italic, as on a star atlas; a little larger, since it runs small.
+    ctx.font = opts.poster
+      ? `400 ${size}px ${posterFont}`
+      : opts.display
+        ? `400 ${size}px ${displayFont}`
+        : `italic 400 ${Math.round(size * 1.16 * 10) / 10}px ${engravedFont}`;
     const t = text.length > 38 ? `${text.slice(0, 36)}…` : text;
     const w = ctx.measureText(t).width;
     const box: Box = [x - w / 2 - 4, y - size, x + w / 2 + 4, y + 4];
@@ -619,6 +658,15 @@
       const ox = -(cam.x - 0.5) * 90 - width * 0.125 + (still ? 0 : (pointer.x - width / 2) * -0.006);
       const oy = -(cam.y - 0.5) * 90 - height * 0.125 + (still ? 0 : (pointer.y - height / 2) * -0.006);
       ctx.drawImage(nebula, ox + shake.x * 0.3, oy + shake.y * 0.3);
+    }
+    // The rete, behind every star: it leans a little with the camera, and turns if effects are on.
+    if (rete) {
+      const title = app.view === 'discover' && app.scene.history.length === 0;
+      const across = Math.min(1500, Math.max(stage.w, stage.h) * 1.3) * (1 + (cam.zoom - 1) * 0.05);
+      const turn = settings.grand && !still ? (time / 1000) * RETE_TURN : RETE_REST;
+      const cx = stage.x + stage.w / 2 - (cam.x - 0.5) * 140 + shake.x * 0.3;
+      const cy = stage.y + stage.h / 2 - (cam.y - 0.5) * 140 + shake.y * 0.3;
+      drawRete(ctx, rete, cx, cy, across, turn, title ? 0.3 : 0.22);
     }
     // The title screen is a stage: one soft spotlight from above, swaying a little.
     if (app.view === 'discover' && app.scene.history.length === 0) {
@@ -1158,6 +1206,49 @@
     }
 
     ctx.restore();
+
+    // The observatory's glass over the stage: a comet now and then and the dome's iris on a deal,
+    // if effects are on; and the chart's frame, whose marks belong to the map.
+    if (settings.grand && !still && stageFound) {
+      if (passing && !drawComet(ctx, passing, stage, time)) passing = null;
+      if (!passing && time >= nextCometAt) {
+        if (nextCometAt > 0 && falls.length === 0) passing = newComet(time, stage, Math.random(), Math.random(), Math.random());
+        nextCometAt = cometDue(time, Math.random());
+      }
+      drawIris(ctx, stage, (time - irisStart) / IRIS_MS);
+    } else passing = null;
+    // Wherever there is a stage, but not on the title screen: there the stage is the whole poster,
+    // and its words reach the edges.
+    if (stageFound && (app.view !== 'discover' || app.scene.history.length > 0)) {
+      const k = scale();
+      drawChartFrame(ctx, {
+        stage,
+        left: cam.x - stage.w / 2 / k,
+        right: cam.x + stage.w / 2 / k,
+        top: cam.y - stage.h / 2 / k,
+        bottom: cam.y + stage.h / 2 / k,
+        font: engravedFont,
+      });
+      // The chart reads the chosen pick: cross-wires through it, locked to it as the camera moves.
+      // With effects on they glide over from the pick they read before.
+      const chosen = app.scene.selected;
+      if (chosen !== null && games[chosen] && !hidden.has(chosen)) {
+        const [tx, ty] = toScreen(games[chosen].x, games[chosen].y);
+        const grand = settings.grand && !still;
+        if (chosen !== wiresFor) {
+          wiresOff = wiresLast && wiresFor !== null && grand ? { x: wiresLast.x - tx, y: wiresLast.y - ty } : { x: 0, y: 0 };
+          wiresFor = chosen;
+        }
+        const dt = wiresLast ? time - wiresLast.t : 0;
+        wiresOff = grand ? { x: glide(wiresOff.x, 0, dt), y: glide(wiresOff.y, 0, dt) } : { x: 0, y: 0 };
+        wiresLast = { x: tx + wiresOff.x, y: ty + wiresOff.y, t: time };
+        drawCrossWires(ctx, stage, wiresLast.x, wiresLast.y);
+      } else {
+        wiresFor = null;
+        wiresLast = null;
+        wiresOff = { x: 0, y: 0 };
+      }
+    }
     drawFlashes(time);
 
     // Keep keyboard markers and the inspect card on their stars.
@@ -1322,6 +1413,10 @@
       bursts.length > 0 ||
       time - shakeStart < 600 ||
       (ripple !== null && time - ripple.t0 < 4200) ||
+      passing !== null ||
+      wiresOff.x !== 0 ||
+      wiresOff.y !== 0 ||
+      time - irisStart < IRIS_MS ||
       time - drawStart < 750
     );
   }
@@ -1363,6 +1458,7 @@
       c.style.height = `${height}px`;
     }
     buildNebula();
+    buildReteCanvas();
     measureStage();
     // A new window shape (a phone turned, a window resized): fit again unless the user is exploring;
     // turning a phone always fits again, since what was on screen no longer fits the band.
@@ -1658,7 +1754,15 @@
     bodyFont = fonts.getPropertyValue('--font-body') || bodyFont;
     displayFont = fonts.getPropertyValue('--font-display') || displayFont;
     posterFont = fonts.getPropertyValue('--font-poster') || posterFont;
+    engravedFont = fonts.getPropertyValue('--font-engraved') || engravedFont;
     resize();
+    // The rete's hours are cut in the engraver's face: cut it again once that face has arrived.
+    void Promise.all([document.fonts?.load(`400 20px ${engravedFont}`), document.fonts?.load(`italic 400 12px ${engravedFont}`)])
+      .then(() => {
+        buildReteCanvas();
+        wake();
+      })
+      .catch(() => undefined);
     // The page changed size. A phone's first paint can be wider than its screen for a moment (a
     // wordmark before its font arrives) and then narrow without a resize event: follow it, or the sky
     // stays sized, framed and clipped for a window that is gone.
