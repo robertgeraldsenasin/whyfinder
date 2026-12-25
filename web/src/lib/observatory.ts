@@ -237,6 +237,76 @@ export function drawChartFrame(ctx: Ctx, v: ChartView): void {
   ctx.restore();
 }
 
+/**
+ * One step of a glide from `from` towards `to`, `dt` ms on, closing about two thirds of the gap
+ * every `tau` ms. It lands exactly once it is within a third of a pixel, and starts at `to` if it
+ * has nowhere to start from.
+ */
+export function glide(from: number, to: number, dt: number, tau = 140): number {
+  if (!Number.isFinite(to)) return from;
+  if (!Number.isFinite(from) || !(tau > 0)) return to;
+  if (!(dt > 0)) return from;
+  const next = to + (from - to) * Math.exp(-dt / tau);
+  return Math.abs(next - to) < 1 / 3 ? to : next;
+}
+
+/**
+ * The chart reads a star: faint cross-wires through (x, y) that stop short of it, and a pointer
+ * on each of the frame's four margins at its hour and its degree. Nothing if the star is off the
+ * plate.
+ */
+export function drawCrossWires(ctx: Ctx, stage: Box, x: number, y: number): void {
+  if (stage.w < 120 || stage.h < 90) return;
+  const compact = stage.h < 260 || stage.w < 300;
+  const inset = compact ? 7 : 8;
+  const band = compact ? 6 : 10;
+  const left = stage.x + inset + band;
+  const right = stage.x + stage.w - inset - band;
+  const top = stage.y + inset + band;
+  const bottom = stage.y + stage.h - inset - band;
+  if (!(x > left && x < right && y > top && y < bottom)) return;
+  const clear = 24;
+  ctx.save();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = silver(0.2);
+  ctx.beginPath();
+  const px = Math.round(x) + 0.5;
+  const py = Math.round(y) + 0.5;
+  if (y - clear > top) {
+    ctx.moveTo(px, top);
+    ctx.lineTo(px, y - clear);
+  }
+  if (y + clear < bottom) {
+    ctx.moveTo(px, y + clear);
+    ctx.lineTo(px, bottom);
+  }
+  if (x - clear > left) {
+    ctx.moveTo(left, py);
+    ctx.lineTo(x - clear, py);
+  }
+  if (x + clear < right) {
+    ctx.moveTo(x + clear, py);
+    ctx.lineTo(right, py);
+  }
+  ctx.stroke();
+  // The pointers: small silver darts on the margins, tips towards the star.
+  ctx.fillStyle = silver(0.95);
+  const half = band * 0.42;
+  const dart = (tx: number, ty: number, dx: number, dy: number): void => {
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(tx - dx * band - dy * half, ty - dy * band - dx * half);
+    ctx.lineTo(tx - dx * band + dy * half, ty - dy * band + dx * half);
+    ctx.closePath();
+    ctx.fill();
+  };
+  dart(x, top, 0, 1);
+  dart(x, bottom, 0, -1);
+  dart(left, y, 1, 0);
+  dart(right, y, -1, 0);
+  ctx.restore();
+}
+
 /** How long the dome takes to open, in ms. */
 export const IRIS_MS = 1300;
 
